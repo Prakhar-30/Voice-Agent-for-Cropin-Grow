@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'hinglish.dart';
 import 'languages.dart';
 
 /// Contents of a downloaded language pack (`language_packs/<code>.json`).
@@ -36,13 +37,38 @@ class LanguagePack {
   final List<String> _sortedKeys;
 
   static const _commandVerbs = [
-    'tell me', 'open', 'search', 'add', 'submit', 'raise', 'cancel', 'help',
+    'take photos', 'tell me', 'open', 'search', 'add', 'submit', 'raise', 'cancel', 'help',
+    'fill', 'clear', 'change', 'correct', 'sort', 'filter', 'back',
   ];
+
+  /// Moves a clause-final command verb to the front of its clause:
+  /// "assets page open and begur plot 4 search"
+  ///   -> "open assets page and search begur plot 4".
+  static String reorderVerbs(String text) {
+    final clauses = text.split(RegExp(r' (?=(?:and|then) )'));
+    return clauses.map((c) {
+      final m = RegExp(r'^((?:and|then) )?(.*)$').firstMatch(c)!;
+      final lead = m.group(1) ?? '';
+      var body = m.group(2)!.trim();
+      for (final v in _commandVerbs) {
+        if (body.endsWith(' $v')) {
+          body = '$v ${body.substring(0, body.length - v.length).trim()}';
+          break;
+        }
+      }
+      return '$lead$body';
+    }).join(' ');
+  }
 
   factory LanguagePack.fromJson(Map<String, dynamic> j) => LanguagePack(
         info: Languages.byCode(j['code'] as String),
         version: (j['version'] as num?)?.toInt() ?? 1,
-        lexicon: Map<String, String>.from(j['lexicon'] as Map? ?? {}),
+        // Hindi speakers mix in English and romanised Hindi: the Hinglish
+        // table comes along, with the pack's own entries taking priority.
+        lexicon: {
+          if (j['code'] == 'hi') ...Hinglish.lexicon,
+          ...Map<String, String>.from(j['lexicon'] as Map? ?? {}),
+        },
         prompts: Map<String, String>.from(j['prompts'] as Map? ?? {}),
         labels: Map<String, String>.from(j['labels'] as Map? ?? {}),
         asrModelUrl: (j['asrModel'] as Map?)?['url'] as String?,
@@ -68,15 +94,7 @@ class LanguagePack {
     // Digits written in Indic scripts -> ASCII digits.
     t = t.replaceAllMapped(RegExp(r'[०-९০-৯੦-੯૦-૯௦-௯౦-౯೦-೯൦-൯]'),
         (m) => ((m.group(0)!.codeUnitAt(0) & 0xF) - 6).toString());
-    t = t.replaceAll(RegExp(r'\s+'), ' ').trim();
-    if (verbFinal) {
-      for (final v in _commandVerbs) {
-        if (t.endsWith(' $v')) {
-          t = '$v ${t.substring(0, t.length - v.length).trim()}';
-          break;
-        }
-      }
-    }
-    return t;
+    t = t.replaceAll(RegExp(r'\s+'), ' ').replaceAll(RegExp(r' (?=[,.?!])'), '').trim();
+    return verbFinal ? reorderVerbs(t) : t;
   }
 }

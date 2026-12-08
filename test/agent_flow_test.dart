@@ -241,6 +241,28 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('Hinglish works without downloading the Hindi pack', (tester) async {
+    await boot(tester);
+    var r = await say(tester, 'assets page kholo aur begur plot 4 search karo');
+    expect(agent.showLanguagePicker, isFalse);
+    expect(app.tab, 2);
+    expect(app.assetQuery, 'begur plot 4');
+    expect(r.speech, contains('Shall I open it?'));
+    await say(tester, 'haan');
+    expect(find.byType(AssetDetailsScreen), findsOneWidget);
+    r = await say(tester, 'iski crop health batao');
+    expect(r.speech.toLowerCase(), contains('crop health'));
+
+    await say(tester, 'naya kisan add karo');
+    expect(find.byType(AddFarmerScreen), findsOneWidget);
+    await say(tester, 'farmer ka naam Ramesh Gowda hai aur mobile 9845012345');
+    final s = app.activeForm!;
+    expect(s.value('farmerName'), 'Ramesh Gowda');
+    expect(s.value('mobile'), '9845012345');
+    expect(agent.languages.active.code, 'en');
+    await finish(tester);
+  });
+
   testWidgets('not understood twice with poor audio offers another language', (tester) async {
     await boot(tester);
     var r = await say(tester, 'blorp fizz', confidence: 0.3);

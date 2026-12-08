@@ -10,6 +10,7 @@ import '../../forms/form_session.dart';
 import '../form_fill/field_extractor.dart';
 import '../form_fill/form_merger.dart';
 import '../language/language_pack_manager.dart';
+import '../language/hinglish.dart';
 import '../language/languages.dart';
 import '../nlu/fuzzy.dart';
 import '../nlu/date_parser.dart';
@@ -199,6 +200,7 @@ class VoiceAgent extends ChangeNotifier {
         ...app.repo.projects,
         ...app.repo.alertTypes.map((t) => t.name),
         ...?app.activeForm?.schema.fields.map((f) => f.label),
+        if (languages.active.code == 'en' || languages.active.code == 'hi') ...Hinglish.hints,
       ];
 
   Future<void> _say(AgentReply r) async {
@@ -236,12 +238,6 @@ class VoiceAgent extends ChangeNotifier {
   }
 
   Future<AgentReply> _respond(String text, String raw, double confidence) async {
-    // 1. Speech in a language we have no pack for?
-    if (languages.active.bundled) {
-      final foreign = Languages.detectForeign(raw);
-      if (foreign != null && !foreign.bundled) return _offerLanguage(foreign);
-    }
-
     final form = app.activeForm;
     final ctx = ParseContext(
       route: app.route,
@@ -250,6 +246,18 @@ class VoiceAgent extends ChangeNotifier {
       awaitingChoice: _pending == _PendingKind.choice,
     );
     var intent = _parser.parse(text, ctx: ctx);
+
+    // 1. Speech in a language we have no pack for? Romanised Hinglish is
+    // understood without the Hindi pack; the pack is offered for Devanagari
+    // speech, or when the Hinglish made no sense.
+    if (languages.active.bundled) {
+      final foreign = Languages.detectForeign(raw);
+      final hinglishOk = foreign?.code == 'hi' &&
+          Hinglish.detect(raw) &&
+          !foreign!.script!.hasMatch(raw) &&
+          (intent.type != IntentType.unknown || (form != null && _looksLikeFormData(intent, text, form.schema)));
+      if (foreign != null && !foreign.bundled && !hinglishOk) return _offerLanguage(foreign);
+    }
 
     // 2. Answer to a pending question.
     if (_pending == _PendingKind.yesNo || _pending == _PendingKind.language) {

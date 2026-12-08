@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
+import 'hinglish.dart';
 import 'language_pack.dart';
 import 'languages.dart';
 
@@ -114,5 +115,10 @@ class LanguagePackManager extends ChangeNotifier {
   }
 
   /// Converts what the user said into the English the NLU understands.
-  String toEnglish(String transcript) => activePack?.toEnglish(transcript) ?? transcript;
+  /// With no pack active, romanised Hinglish is still understood.
+  String toEnglish(String transcript) {
+    final pack = activePack;
+    if (pack != null) return pack.toEnglish(transcript);
+    return Hinglish.detect(transcript) ? Hinglish.toEnglish(transcript) : transcript;
+  }
 }

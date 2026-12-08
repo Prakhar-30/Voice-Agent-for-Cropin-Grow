@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cropin_grow_voice/voice/language/hinglish.dart';
 import 'package:cropin_grow_voice/voice/language/language_pack.dart';
 import 'package:cropin_grow_voice/voice/language/language_pack_manager.dart';
 import 'package:cropin_grow_voice/voice/language/languages.dart';
@@ -20,6 +21,35 @@ class FileDownloader implements PackDownloader {
 }
 
 void main() {
+  group('Hinglish', () {
+    final parser = IntentParser();
+    IntentType type(String s) => parser.parse(Hinglish.toEnglish(s)).type;
+
+    test('detected from one strong word or two weak ones, not from English', () {
+      expect(Hinglish.detect('assets kholo'), isTrue);
+      expect(Hinglish.detect('farmer ka naam ramesh hai'), isTrue);
+      expect(Hinglish.detect('open the assets page'), isFalse);
+      expect(Hinglish.detect('farmer name Kaveri'), isFalse);
+    });
+    test('verb-final commands become English commands, clause by clause', () {
+      expect(Hinglish.toEnglish('assets page kholo aur begur plot 4 search karo'), 'open assets page and search begur plot 4');
+      expect(Hinglish.toEnglish('naya farmer add karo'), 'add new farmer');
+      expect(type('naya kisan jodo'), IntentType.addFarmer);
+      expect(type('alerts dikhao'), IntentType.navigate);
+      expect(type('kitne farmers hain'), IntentType.countQuery);
+    });
+    test('form details keep the values', () {
+      expect(Hinglish.toEnglish('farmer ka naam Ramesh Gowda hai, mobile 9845012345, gaon begur'),
+          'farmer name ramesh gowda, mobile 9845012345, village begur');
+    });
+    test('the Hindi pack understands Hinglish and Devanagari loanwords', () {
+      final hi = pack('hi');
+      expect(hi.toEnglish('naya farmer add karo'), 'add new farmer');
+      expect(hi.toEnglish('नया फार्मर ऐड करो'), 'add new farmer');
+      expect(hi.toEnglish('एसेट्स ओपन करो'), 'open assets');
+    });
+  });
+
   test('ships English only; 8 Indian + 3 international packs on demand', () {
     expect(Languages.all.where((l) => l.bundled).map((l) => l.code), ['en']);
     expect(Languages.all.where((l) => l.region == LanguageRegion.indian).map((l) => l.code),
