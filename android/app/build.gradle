@@ -28,7 +28,11 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Modern 64-bit phones only: keeps the APK small (the speech engine
+        // is ~27 MB per CPU type).
+        ndk { abiFilters "arm64-v8a" }
     }
+
 
     buildTypes {
         release {
@@ -41,4 +45,9 @@ android {
 
 flutter {
     source = "../.."
+}
+
+// The web build of the speech engine (15 MB) is never used on Android.
+tasks.matching { it.name.startsWith("copyFlutterAssets") }.configureEach {
+    exclude "**/sherpa_onnx_web/**"
 }

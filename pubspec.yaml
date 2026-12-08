@@ -67,8 +67,6 @@ flutter:
   # DEV ONLY: language packs are published to the CDN from this folder and
   # downloaded on demand (LANG_PACK_BASE_URL). They are bundled here only so
   # the SimulatedPackDownloader works without a CDN. Remove for release.
-  assets:
-    - language_packs/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

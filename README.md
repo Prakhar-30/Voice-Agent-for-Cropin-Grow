@@ -38,7 +38,7 @@ flutter build web -t tool/preview_main.dart --no-web-resources-cdn
 # serve build/web and open  /?cmd=open begur plot 4|show alerts
 ```
 
-Language packs come from `LANG_PACK_BASE_URL` (`--dart-define=LANG_PACK_BASE_URL=https://…`). Without it, the app reads the dev copies in `language_packs/` (simulated download). Remove that `assets:` entry from `pubspec.yaml` for release. To regenerate the packs: `python3 tool/gen_packs.py language_packs`.
+Only English ships inside the app. The other language packs are hosted on GitHub (`language_packs/` in this repo, served from raw.githubusercontent.com) and downloaded when the user picks a language. They are saved on the phone after that. To host them elsewhere, build with `--dart-define=LANG_PACK_BASE_URL=https://…`. To regenerate the packs: `python3 tool/gen_packs.py language_packs`.
 
 Offline speech: with a model installed, recognition runs on the phone (sherpa-onnx), with no network and no recogniser time-outs. Models exist for English, French, German, Spanish and Bengali. The other Indian languages use the phone's recogniser.
 

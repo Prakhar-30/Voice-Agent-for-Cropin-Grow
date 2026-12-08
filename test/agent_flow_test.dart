@@ -197,7 +197,7 @@ void main() {
     expect(app.sort, AssetSort.areaMaxMin);
     expect(app.visibleAssets.first.name, 'asset 1');
     final r = await say(tester, 'show only durum wheat');
-    expect(r.speech, 'Showing 1 asset for Durum wheat.');
+    expect(r.speech, 'Showing 3 assets for Durum wheat.');
     await say(tester, 'clear filters');
     expect(app.varietyFilter, isEmpty);
     await finish(tester);

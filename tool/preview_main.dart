@@ -16,7 +16,7 @@ Future<void> main() async {
     app: app,
     engine: ManualSpeechEngine(),
     speaker: SilentSpeaker(),
-    languages: LanguagePackManager(downloader: SimulatedPackDownloader()),
+    languages: LanguagePackManager(),
   );
   runApp(CropinGrowApp(app: app, agent: agent));
   final q = Uri.base.queryParameters;

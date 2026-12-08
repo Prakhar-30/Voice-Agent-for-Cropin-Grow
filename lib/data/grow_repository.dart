@@ -40,6 +40,11 @@ class GrowRepository {
     'Broccoli': ['Gopal farm broccoli', 'Gopal task demo', 'Gopal number of plant field alert'],
     'Wheat1': ['Durum wheat'],
     'Missing Variety': [],
+    'Paddy': ['Sona Masuri', 'IR-64'],
+    'Maize': ['Hybrid maize'],
+    'Cotton': ['Bt cotton'],
+    'Tomato': ['Arka Rakshak'],
+    'Sugarcane': ['Co 86032'],
   };
 
   final List<AlertType> alertTypes = const [
@@ -73,7 +78,10 @@ class GrowRepository {
   final Map<String, List<String>> taskPlans = {
     'mobile test epa': ['begur plot 4/CA-1', 'begur plot 3/CA-1', 'Cropin plot-1/CA-1'],
     'Fertilizer application': ['begur plot 3/CA-1', 'Cropin plot-1/CA-1'],
-    'Scouting round 1': ['ASSET-1791835637896/CA-1'],
+    'Scouting round 1': ['ASSET-1791835637896/CA-1', 'mandya paddy 1/CA-1', 'mandya paddy 2/CA-1'],
+    'Irrigation check': ['mandya paddy 1/CA-1', 'mandya paddy 2/CA-1', 'kolar tomato east/CA-1'],
+    'Pest scouting': ['raichur cotton 1/CA-1', 'raichur cotton 2/CA-1', 'kolar tomato east/CA-1'],
+    'Harvest readiness': ['belagavi cane block/CA-1', 'davangere maize 1/CA-1'],
   };
 
   void _seed() {
@@ -84,6 +92,21 @@ class GrowRepository {
       Farmer(name: 'Ishant Farmer', code: 'FC-1791835555011', address: 'BTM 1st Stage, Bangalore, KA', assets: 4, projects: 1),
       Farmer(name: 'farmer 1', code: 'FC-1791835555020', address: 'Kukatpally, Medchal Malkajgiri, Telangana', assets: 1, projects: 1),
       Farmer(name: 'Ramesh Gowda', code: 'FC-1791835555031', address: 'Begur, Bangalore Division, Karnataka', assets: 0),
+      // Sample farmers (made-up demo data).
+      Farmer(name: 'Lakshmi Devi', code: 'FC-1791835555042', address: 'Maddur, Mandya District, Karnataka', mobile: '9845123401', project: 'Karnataka Pilot', assets: 2, projects: 1, forms: 1),
+      Farmer(name: 'Suresh Patil', code: 'FC-1791835555053', address: 'Sindhanur, Raichur District, Karnataka', mobile: '9845123402', project: 'Karnataka Pilot', assets: 2, projects: 1),
+      Farmer(name: 'Anjali Reddy', code: 'FC-1791835555064', address: 'Mulbagal, Kolar District, Karnataka', mobile: '9845123403', project: 'Karnataka Pilot', assets: 1, projects: 1, forms: 3),
+      Farmer(name: 'Mahesh Naik', code: 'FC-1791835555075', address: 'Gokak, Belagavi District, Karnataka', mobile: '9845123404', project: 'Karnataka Pilot', assets: 1, projects: 1),
+      Farmer(name: 'Kavita Sharma', code: 'FC-1791835555086', address: 'Harihar, Davangere District, Karnataka', mobile: '9845123405', project: 'Karnataka Pilot', assets: 1, projects: 1),
+      Farmer(name: 'Gurpreet Singh', code: 'FC-1791835555097', address: 'Khanna, Ludhiana District, Punjab', mobile: '9876543210', project: 'Durum Wheat Kharif 2026', assets: 1, projects: 1),
+      Farmer(name: 'Rajesh Yadav', code: 'FC-1791835555108', address: 'Hapur, Ghaziabad District, Uttar Pradesh', mobile: '9876543211', assets: 0),
+      Farmer(name: 'Meena Kumari', code: 'FC-1791835555119', address: 'Bihta, Patna District, Bihar', mobile: '9876543212', project: 'Durum Wheat Kharif 2026', assets: 1, projects: 1),
+      Farmer(name: 'Venkatesh Rao', code: 'FC-1791835555120', address: 'Hoskote, Bengaluru Rural, Karnataka', mobile: '9845123406', project: 'Gopal Farm Broccoli', assets: 1, projects: 1),
+      Farmer(name: 'Priya Nair', code: 'FC-1791835555131', address: 'Palakkad, Kerala', mobile: '9447123407', assets: 0),
+      Farmer(name: 'Bhavesh Patel', code: 'FC-1791835555142', address: 'Anand, Gujarat', mobile: '9825123408', assets: 0),
+      Farmer(name: 'Arjun Das', code: 'FC-1791835555153', address: 'Bardhaman, Purba Bardhaman, West Bengal', mobile: '9832123409', assets: 0),
+      Farmer(name: 'Selvi Murugan', code: 'FC-1791835555164', address: 'Thanjavur, Tamil Nadu', mobile: '9443123410', assets: 0),
+      Farmer(name: 'Srinivas Goud', code: 'FC-1791835555175', address: 'Nalgonda, Telangana', mobile: '9849123411', assets: 0),
     ]);
     // Pad to the 52 farmers the list header shows.
     for (var i = farmers.length; i < 52; i++) {
@@ -99,7 +122,23 @@ class GrowRepository {
       Asset(name: 'asset 1', caName: 'asset 1/CA-1', cropVariety: 'Gopal Task Demo', crop: 'Broccoli', farmer: 'farmer 1', location: 'Kukatpally. Medchal Malkajgiri, Telangana', declaredArea: 60, auditedArea: 52.31, project: 'Gopal Task Demo', createdAt: now.subtract(const Duration(days: 12))),
       Asset(name: 'ASSET-1791835637896', caName: 'ASSET-1791835637896/CA-1', cropVariety: 'Gopal Task Demo', crop: 'Broccoli', farmer: 'FARMER-1791835555045', location: 'Yelenahalli. Bengaluru Urban, Karnataka', declaredArea: 10, project: 'Gopal Task Demo', createdAt: now.subtract(const Duration(days: 20)), tasks: ['Scouting round 1']),
       Asset(name: 'durum field A', caName: 'durum field A/CA-1', cropVariety: 'Durum wheat', crop: 'Wheat1', farmer: 'karmona farmer', location: 'Lakhisarai, Munger Division, Bihar', declaredArea: 6.5, irrigationType: 'Canal', soilType: 'Alluvial', project: 'Durum Wheat Kharif 2026', createdAt: now.subtract(const Duration(days: 30))),
+      // Sample assets (made-up demo data).
+      Asset(name: 'mandya paddy 1', caName: 'mandya paddy 1/CA-1', cropVariety: 'Sona Masuri', crop: 'Paddy', farmer: 'Lakshmi Devi', location: 'Maddur, Mandya District, Karnataka', declaredArea: 3.5, auditedArea: 3.2, irrigationType: 'Canal', soilType: 'Clay Loam', project: 'Karnataka Pilot', createdAt: now.subtract(const Duration(days: 32)), tasks: ['Scouting round 1', 'Irrigation check']),
+      Asset(name: 'mandya paddy 2', caName: 'mandya paddy 2/CA-1', cropVariety: 'IR-64', crop: 'Paddy', farmer: 'Lakshmi Devi', location: 'Maddur, Mandya District, Karnataka', declaredArea: 2, auditedArea: 1.9, irrigationType: 'Canal', soilType: 'Clay', project: 'Karnataka Pilot', createdAt: now.subtract(const Duration(days: 33)), tasks: ['Scouting round 1', 'Irrigation check']),
+      Asset(name: 'raichur cotton 1', caName: 'raichur cotton 1/CA-1', cropVariety: 'Bt cotton', crop: 'Cotton', farmer: 'Suresh Patil', location: 'Sindhanur, Raichur District, Karnataka', declaredArea: 8, auditedArea: 7.4, irrigationType: 'Drip', soilType: 'Black Soil', project: 'Karnataka Pilot', createdAt: now.subtract(const Duration(days: 35)), tasks: ['Pest scouting']),
+      Asset(name: 'raichur cotton 2', caName: 'raichur cotton 2/CA-1', cropVariety: 'Bt cotton', crop: 'Cotton', farmer: 'Suresh Patil', location: 'Sindhanur, Raichur District, Karnataka', declaredArea: 5, irrigationType: 'Rainfed', soilType: 'Black Soil', project: 'Karnataka Pilot', createdAt: now.subtract(const Duration(days: 36)), tasks: ['Pest scouting']),
+      Asset(name: 'kolar tomato east', caName: 'kolar tomato east/CA-1', cropVariety: 'Arka Rakshak', crop: 'Tomato', farmer: 'Anjali Reddy', location: 'Mulbagal, Kolar District, Karnataka', declaredArea: 1.5, auditedArea: 1.4, irrigationType: 'Drip', soilType: 'Red Soil', project: 'Karnataka Pilot', createdAt: now.subtract(const Duration(days: 38)), tasks: ['Irrigation check', 'Pest scouting']),
+      Asset(name: 'belagavi cane block', caName: 'belagavi cane block/CA-1', cropVariety: 'Co 86032', crop: 'Sugarcane', farmer: 'Mahesh Naik', location: 'Gokak, Belagavi District, Karnataka', declaredArea: 12, auditedArea: 11.6, irrigationType: 'Flood', soilType: 'Black Soil', project: 'Karnataka Pilot', createdAt: now.subtract(const Duration(days: 40)), tasks: ['Harvest readiness']),
+      Asset(name: 'davangere maize 1', caName: 'davangere maize 1/CA-1', cropVariety: 'Hybrid maize', crop: 'Maize', farmer: 'Kavita Sharma', location: 'Harihar, Davangere District, Karnataka', declaredArea: 6, auditedArea: 5.8, irrigationType: 'Sprinkler', soilType: 'Red Soil', project: 'Karnataka Pilot', createdAt: now.subtract(const Duration(days: 42)), tasks: ['Harvest readiness']),
+      Asset(name: 'khanna wheat 1', caName: 'khanna wheat 1/CA-1', cropVariety: 'Durum wheat', crop: 'Wheat1', farmer: 'Gurpreet Singh', location: 'Khanna, Ludhiana District, Punjab', declaredArea: 9, auditedArea: 8.7, irrigationType: 'Bore well', soilType: 'Alluvial', project: 'Durum Wheat Kharif 2026', createdAt: now.subtract(const Duration(days: 45))),
+      Asset(name: 'bihta wheat plot', caName: 'bihta wheat plot/CA-1', cropVariety: 'Durum wheat', crop: 'Wheat1', farmer: 'Meena Kumari', location: 'Bihta, Patna District, Bihar', declaredArea: 2.5, irrigationType: 'Canal', soilType: 'Alluvial', project: 'Durum Wheat Kharif 2026', createdAt: now.subtract(const Duration(days: 47))),
+      Asset(name: 'hoskote broccoli', caName: 'hoskote broccoli/CA-1', cropVariety: 'Gopal Farm Broccoli', crop: 'Broccoli', farmer: 'Venkatesh Rao', location: 'Hoskote, Bengaluru Rural, Karnataka', declaredArea: 1, auditedArea: 0.9, irrigationType: 'Sprinkler', soilType: 'Red Soil', project: 'Gopal Farm Broccoli', createdAt: now.subtract(const Duration(days: 50))),
     ]);
+    // A few raised alerts so the alert questions have answers.
+    final byName = {for (final a in assets) a.name: a};
+    byName['raichur cotton 1']!.alerts.add(RaisedAlert(type: alertTypes[0], affectedArea: 1.5, harvestLoss: 10, comments: 'Leaf spots on lower canopy', raisedAt: now.subtract(const Duration(days: 2))));
+    byName['kolar tomato east']!.alerts.add(RaisedAlert(type: alertTypes[0], affectedArea: 0.3, harvestLoss: 5, raisedAt: now.subtract(const Duration(days: 4))));
+    byName['mandya paddy 1']!.alerts.add(RaisedAlert(type: alertTypes[1], affectedArea: 0.5, harvestLoss: 0, comments: 'Bund not maintained', raisedAt: now.subtract(const Duration(days: 6))));
   }
 
   // ---------------------------------------------------------------- queries

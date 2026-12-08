@@ -28,7 +28,12 @@ void main() {
   final SpeechEngine engine = models == null
       ? DeviceSpeechEngine()
       : HybridSpeechEngine(onDevice: OnDeviceSpeechEngine(models), platform: DeviceSpeechEngine());
-  final languages = LanguagePackManager(speechModels: models)..refreshOfflineSpeech();
+  final languages = LanguagePackManager(
+    speechModels: models,
+    packStore: mobile ? PackStore(getApplicationSupportDirectory) : null,
+  )
+    ..restoreSaved()
+    ..refreshOfflineSpeech();
 
   final agent = VoiceAgent(app: app, engine: engine, speaker: FlutterTtsSpeaker(), languages: languages);
   if (kDebugMode) debugPrint('Cropin Grow voice agent ready');

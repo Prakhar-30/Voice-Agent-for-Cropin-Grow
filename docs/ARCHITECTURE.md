@@ -67,7 +67,9 @@
   - translated **prompts** and **labels**;
   - `verbFinal`: SOV languages move the command verb to the front, clause by clause;
   - `asrModel`: optional on-device streaming model metadata.
-- **Download:** `HttpPackDownloader` fetches from `LANG_PACK_BASE_URL`. When that is not set, `SimulatedPackDownloader` reads the bundled dev copies in `language_packs/`. Remove that `assets:` entry from `pubspec.yaml` for release.
+- **Download:** only English ships in the app. The other packs are hosted on GitHub, in this repository's `language_packs/` folder, and `HttpPackDownloader` fetches them from `https://raw.githubusercontent.com/Prakhar-30/Voice-Agent-for-Cropin-Grow/HEAD/language_packs/<code>.json`. Set `--dart-define=LANG_PACK_BASE_URL=…` to host them elsewhere.
+  - `PackStore` saves each downloaded pack on the phone and restores it at start, so a language keeps working offline after a restart.
+  - Speech models come from the sherpa-onnx GitHub releases.
 - **Hinglish** (`lib/voice/language/hinglish.dart`) is a small table bundled with English:
   - Romanised Hindi mixed with English is understood without any download: "assets page kholo aur begur plot 4 search karo", "naya kisan add karo", "farmer ka naam Ramesh hai".
   - The Hindi pack merges the same table, and also maps English words as a Hindi recogniser spells them (फार्मर, एसेट, ऐड करो).

@@ -119,4 +119,29 @@ void main() {
     expect(m.active.localeId, 'hi_IN');
     expect(m.toEnglish('रिपोर्ट खोलो'), 'open reports');
   });
+
+  test('a downloaded pack is saved and comes back after a restart', () async {
+    final dir = await Directory.systemTemp.createTemp('packs');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = PackStore(() async => dir);
+    final ta = Languages.byCode('ta');
+    final first = LanguagePackManager(downloader: FileDownloader(), packStore: store);
+    expect(await first.download(ta), isTrue);
+
+    // New app start: nothing downloaded, the pack is read from the phone.
+    final second = LanguagePackManager(downloader: _NoNetwork(), packStore: store);
+    expect(second.isInstalled(ta), isFalse);
+    await second.restoreSaved();
+    expect(second.isInstalled(ta), isTrue);
+  });
+
+  test('packs are fetched from GitHub by default', () {
+    expect(defaultPackBaseUrl, startsWith('https://raw.githubusercontent.com/'));
+    expect(LanguagePackManager().downloader, isA<HttpPackDownloader>());
+  });
+}
+
+class _NoNetwork implements PackDownloader {
+  @override
+  Future<String> download(LanguageInfo lang, void Function(double) onProgress) => throw const SocketException('offline');
 }

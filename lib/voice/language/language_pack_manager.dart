@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show rootBundle;
 
 import '../speech/asr_model_store.dart';
 import '../speech/asr_models.dart';
@@ -13,7 +12,13 @@ import 'languages.dart';
 
 enum PackState { notInstalled, downloading, installed, failed }
 
-/// Fetches a pack. Production: HTTPS from the Cropin CDN.
+/// Where the language packs are hosted: the `language_packs/` folder of the
+/// public GitHub repository (default branch). Override with
+/// `--dart-define=LANG_PACK_BASE_URL=https://…` to host them elsewhere.
+const defaultPackBaseUrl = String.fromEnvironment('LANG_PACK_BASE_URL',
+    defaultValue: 'https://raw.githubusercontent.com/Prakhar-30/Voice-Agent-for-Cropin-Grow/HEAD/language_packs');
+
+/// Fetches a pack. Only English ships in the app; the rest come from GitHub.
 abstract class PackDownloader {
   /// Emits progress 0..1 and finally completes with the pack JSON.
   Future<String> download(LanguageInfo lang, void Function(double progress) onProgress);
@@ -44,32 +49,54 @@ class HttpPackDownloader implements PackDownloader {
   }
 }
 
-/// Dev/demo downloader: simulates the network transfer and reads the pack
-/// from `language_packs/` (the folder the CDN is published from).
-class SimulatedPackDownloader implements PackDownloader {
-  SimulatedPackDownloader({this.duration = const Duration(seconds: 3)});
-  final Duration duration;
+/// Saves downloaded packs on the phone so they keep working offline after
+/// a restart.
+class PackStore {
+  PackStore(this.root);
+  final Future<Directory> Function() root;
 
-  @override
-  Future<String> download(LanguageInfo lang, void Function(double) onProgress) async {
-    const steps = 20;
-    for (var i = 1; i <= steps; i++) {
-      await Future<void>.delayed(duration ~/ steps);
-      onProgress(i / steps);
+  Future<File> _file(String code) async => File('${(await root()).path}/packs/$code.json');
+
+  Future<void> save(String code, String json) async {
+    final f = await _file(code);
+    await f.parent.create(recursive: true);
+    await f.writeAsString(json);
+  }
+
+  /// Every pack saved so far, as JSON.
+  Future<List<String>> loadAll() async {
+    final dir = Directory('${(await root()).path}/packs');
+    if (!await dir.exists()) return [];
+    final out = <String>[];
+    await for (final e in dir.list()) {
+      if (e is File && e.path.endsWith('.json')) out.add(await e.readAsString());
     }
-    return rootBundle.loadString('language_packs/${lang.code}.json');
+    return out;
   }
 }
 
 /// Keeps track of which packs are installed and which language is active.
 class LanguagePackManager extends ChangeNotifier {
-  LanguagePackManager({PackDownloader? downloader, this.speechModels})
-      : downloader = downloader ??
-            (const String.fromEnvironment('LANG_PACK_BASE_URL').isEmpty
-                ? SimulatedPackDownloader()
-                : HttpPackDownloader(const String.fromEnvironment('LANG_PACK_BASE_URL')));
+  LanguagePackManager({PackDownloader? downloader, this.speechModels, this.packStore})
+      : downloader = downloader ?? HttpPackDownloader(defaultPackBaseUrl);
 
   final PackDownloader downloader;
+
+  /// Where downloaded packs are kept (null in tests and on the web).
+  final PackStore? packStore;
+
+  /// Reinstalls the packs downloaded earlier (app start).
+  Future<void> restoreSaved() async {
+    final store = packStore;
+    if (store == null) return;
+    for (final json in await store.loadAll()) {
+      try {
+        install(LanguagePack.decode(json));
+      } catch (e) {
+        debugPrint('Saved language pack unreadable: $e');
+      }
+    }
+  }
 
   /// Where on-device speech models are stored. Null (tests, web): packs
   /// carry only words and prompts and the phone's recogniser is used.
@@ -150,6 +177,11 @@ class LanguagePackManager extends ChangeNotifier {
         notifyListeners();
       });
       final pack = LanguagePack.decode(json);
+      try {
+        await packStore?.save(lang.code, json);
+      } catch (e) {
+        debugPrint('Could not save pack ${lang.code}: $e');
+      }
       if (spec != null) {
         try {
           await speechModels!.install(spec, onProgress: (p) {
