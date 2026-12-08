@@ -1,16 +1,47 @@
-# cropin_grow_voice
+# Cropin Grow – Voice Agent (Flutter)
 
-A new Flutter project.
+A voice assistant for the Cropin Grow field app. The Grow screens are rebuilt from the app screenshots: same layout, icons and colours. The assistant is added *on top* of them: a mic in the app bar and a panel that slides over the current screen. It drives the same screens a user would tap.
 
-## Getting Started
+## What it does
 
-This project is a starting point for a Flutter application.
+- **Asks and acts.**
+  - "Open the assets page and search for begur plot 4", then "yes" opens it.
+  - "How many farmers do I have?", "Who owns begur plot 4?", "Sort by name", "Filter broccoli".
+- **Fills forms from natural speech** (Add Farmer, Add Asset, Raise Alert):
+  - Say the details in any order, in one go.
+  - The agent reports what it **filled**, what it **isn't sure about** (orange outline on the field, with the reason) and what is **still left**.
+  - Repeats confirm a doubtful value. "Change …" or "actually …" overwrites. Values typed on screen are kept.
+  - Submitting always asks first.
+- **Farm intelligence:** crop health, yield and growth, weather and advisory for a plot. Where there is no data, it says so the way the app does.
+- **Languages without bloat:**
+  - Only English is bundled. Hinglish ("naya kisan add karo") works out of the box.
+  - Speaking another language offers a download: Hindi, Tamil, Telugu, Kannada, Malayalam, Punjabi, Bengali, Gujarati, Spanish, French, German. Then the conversation continues.
+- **Doesn't cut you off:**
+  - Listening survives recogniser restarts.
+  - It waits longer after "umm…", "and…" or a pause to look at a document.
+  - It ends the turn only on a real stop.
 
-A few resources to get you started if this is your first Flutter project:
+Design and research: [docs/VOICE_UX_RESEARCH.md](docs/VOICE_UX_RESEARCH.md). Internals, flows and the intelligence API fields: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+## Run
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```bash
+flutter pub get
+flutter run                 # Android / iOS (microphone + speech permissions are declared)
+flutter test                # NLU, form filling, listening, language packs, Hinglish, end-to-end flows
+```
+
+Screenshot preview in a browser. Commands run in order, and the panel is hidden afterwards:
+
+```bash
+flutter build web -t tool/preview_main.dart --no-web-resources-cdn
+# serve build/web and open  /?cmd=open begur plot 4|show alerts
+```
+
+Language packs come from `LANG_PACK_BASE_URL` (`--dart-define=LANG_PACK_BASE_URL=https://…`). Without it, the app reads the dev copies in `language_packs/` (simulated download). Remove that `assets:` entry from `pubspec.yaml` for release. To regenerate the packs: `python3 tool/gen_packs.py language_packs`.
+
+## Notes
+
+- Icons are Material outlined stand-ins mapped in one file, `lib/theme/grow_icons.dart`. Swap in Cropin's SVGs there.
+- Data and intelligence come from mocks seeded with the screenshot values: `lib/data/grow_repository.dart` and `lib/data/intelligence_service.dart`. Replace them with the real APIs.
+- No screenshot was provided for the Home tab, so its layout is inferred: summary tiles, plus the Farm Intelligence block as it appears on the asset screen.
