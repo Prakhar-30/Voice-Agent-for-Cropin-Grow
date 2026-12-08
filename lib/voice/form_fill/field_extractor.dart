@@ -170,6 +170,9 @@ class FieldExtractor {
       words.removeAt(0);
     }
     if (words.isEmpty || words.length > 4 || words.any((w) => RegExp(r'\d').hasMatch(w))) return null;
+    // "it belongs to …", "this is …", "he lives at …" are not names.
+    const notNames = {'it', 'its', "it's", 'this', 'that', 'he', 'she', 'they', 'his', 'her', 'their', 'there', 'here', 'yes', 'no', 'ok', 'okay', 'so', 'and', 'the'};
+    if (words.every((w) => notNames.contains(w.toLowerCase()))) return null;
     final value = TextNormalizer.titleCase(words.join(' '));
     return FieldUpdate(key: f.key, value: value, confidence: 0.7, heardAs: head, note: 'heard before any label');
   }

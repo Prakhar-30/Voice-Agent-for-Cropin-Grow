@@ -148,5 +148,32 @@ void main() {
         expect(result!.text, 'open begur plot 4 and show its alerts');
       });
     });
+
+    test('hold to talk: silence never ends the turn; release keeps the last words', () {
+      fakeAsync((async) {
+        final engine = FlakyEngine();
+        final l = ContinuousListener(engine);
+        Utterance? result;
+        var done = false;
+        l.listenTurn(localeId: 'en_IN', hold: true).then((u) {
+          result = u;
+          done = true;
+        });
+        async.flushMicrotasks();
+        async.elapse(const Duration(seconds: 12)); // thinking before speaking
+        expect(done, isFalse);
+        engine.emitPartial('raise an alert on');
+        async.elapse(const Duration(seconds: 10)); // long pause mid-sentence
+        expect(done, isFalse);
+        engine.emitPartial('raise an alert on begur plot');
+        l.release();
+        async.flushMicrotasks();
+        async.elapse(const Duration(milliseconds: 200));
+        engine.emitFinal('raise an alert on begur plot 3', 0.9); // arrives after letting go
+        async.flushMicrotasks();
+        expect(done, isTrue);
+        expect(result!.text, 'raise an alert on begur plot 3');
+      });
+    });
   });
 }

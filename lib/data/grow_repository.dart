@@ -3,9 +3,33 @@ import 'models.dart';
 /// In-memory stand-in for the Cropin Grow backend / offline DB.
 /// Seeded with the records visible in the provided screenshots.
 class GrowRepository {
-  GrowRepository() {
+  /// [today] anchors the sample task dates (tests pass a fixed day).
+  GrowRepository({DateTime? today}) : today = _day(today ?? DateTime.now()) {
     _seed();
   }
+
+  final DateTime today;
+  static DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  /// Crop-calendar tasks with due dates.
+  final List<ScheduledTask> scheduledTasks = [];
+
+  List<ScheduledTask> scheduledFor(Asset a) =>
+      scheduledTasks.where((t) => t.asset == a && !t.done).toList()..sort((x, y) => x.due.compareTo(y.due));
+  List<ScheduledTask> dueOn(DateTime day) =>
+      scheduledTasks.where((t) => !t.done && _day(t.due) == _day(day)).toList();
+  List<ScheduledTask> overdue(DateTime day) =>
+      scheduledTasks.where((t) => !t.done && _day(t.due).isBefore(_day(day))).toList()..sort((x, y) => x.due.compareTo(y.due));
+  List<ScheduledTask> upcoming(DateTime day) =>
+      scheduledTasks.where((t) => !t.done && _day(t.due).isAfter(_day(day))).toList()..sort((x, y) => x.due.compareTo(y.due));
+
+  /// Unscheduled (ad-hoc) tasks: every (task, plot) pair.
+  List<({String task, Asset asset})> get unscheduledTasks => [
+        for (final a in assets)
+          for (final t in a.tasks) (task: t, asset: a),
+      ];
+
+  int get openTaskCount => scheduledTasks.where((t) => !t.done).length + unscheduledTasks.length;
 
   final List<Farmer> farmers = [];
   final List<Asset> assets = [];
@@ -134,8 +158,27 @@ class GrowRepository {
       Asset(name: 'bihta wheat plot', caName: 'bihta wheat plot/CA-1', cropVariety: 'Durum wheat', crop: 'Wheat1', farmer: 'Meena Kumari', location: 'Bihta, Patna District, Bihar', declaredArea: 2.5, irrigationType: 'Canal', soilType: 'Alluvial', project: 'Durum Wheat Kharif 2026', createdAt: now.subtract(const Duration(days: 47))),
       Asset(name: 'hoskote broccoli', caName: 'hoskote broccoli/CA-1', cropVariety: 'Gopal Farm Broccoli', crop: 'Broccoli', farmer: 'Venkatesh Rao', location: 'Hoskote, Bengaluru Rural, Karnataka', declaredArea: 1, auditedArea: 0.9, irrigationType: 'Sprinkler', soilType: 'Red Soil', project: 'Gopal Farm Broccoli', createdAt: now.subtract(const Duration(days: 50))),
     ]);
-    // A few raised alerts so the alert questions have answers.
     final byName = {for (final a in assets) a.name: a};
+    // Scheduled tasks around today (made-up crop calendar).
+    void sched(String plot, String task, int inDays) =>
+        scheduledTasks.add(ScheduledTask(name: task, asset: byName[plot]!, due: today.add(Duration(days: inDays))));
+    sched('begur plot 4', 'Irrigation', 0);
+    sched('begur plot 4', 'Top dressing - Urea', 0);
+    sched('begur plot 4', 'Weeding', -1);
+    sched('begur plot 4', 'Pest scouting', 2);
+    sched('Cropin plot-1', 'Fungicide spray', 0);
+    sched('begur plot 3', 'Irrigation', 1);
+    sched('mandya paddy 1', 'Water level check', 0);
+    sched('mandya paddy 1', 'Second split fertilizer', 4);
+    sched('raichur cotton 1', 'Bollworm scouting', 0);
+    sched('raichur cotton 1', 'Pheromone trap check', -2);
+    sched('kolar tomato east', 'Drip fertigation', 0);
+    sched('kolar tomato east', 'Staking', 1);
+    sched('belagavi cane block', 'Harvest readiness check', 5);
+    sched('davangere maize 1', 'Grain moisture check', 3);
+    sched('khanna wheat 1', 'First irrigation (CRI stage)', 2);
+
+    // A few raised alerts so the alert questions have answers.
     byName['raichur cotton 1']!.alerts.add(RaisedAlert(type: alertTypes[0], affectedArea: 1.5, harvestLoss: 10, comments: 'Leaf spots on lower canopy', raisedAt: now.subtract(const Duration(days: 2))));
     byName['kolar tomato east']!.alerts.add(RaisedAlert(type: alertTypes[0], affectedArea: 0.3, harvestLoss: 5, raisedAt: now.subtract(const Duration(days: 4))));
     byName['mandya paddy 1']!.alerts.add(RaisedAlert(type: alertTypes[1], affectedArea: 0.5, harvestLoss: 0, comments: 'Bund not maintained', raisedAt: now.subtract(const Duration(days: 6))));

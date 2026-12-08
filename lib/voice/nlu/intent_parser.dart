@@ -97,7 +97,9 @@ class IntentParser {
     if (addAsset != null) return Intent(IntentType.addAsset, {'rest': addAsset.group(5)!.trim()});
 
     final raise = RegExp(r'^(?:raise|create|report|log|add|file|new|make)(?: an| a| the| one)?(?: new)? (?:alert|issue|problem|pest alert|disease alert|pest problem|pest attack|disease problem|disease|pest|infestation|pest issue|disease issue)s?\b(.*)$').firstMatch(t) ??
-        RegExp(r'^(?:new alert|alert)$()').firstMatch(t);
+        RegExp(r'^(?:new alert|alert)$()').firstMatch(t) ??
+        // "raise NO FA on begur plot 3", "raise test alert new alert for begur plot 4"
+        RegExp(r'^raise\s+((?:(?!\b(?:on|for|in)\b).)+?(?:\s+alert)?\s+(?:on|for|in)\s+.+)$').firstMatch(t);
     if (raise != null) {
       final rest = raise.group(1)!.trim();
       final m = RegExp(r'^(?:of type |type |called |for type )?(.*?)(?:\s*(?:for|on|in) (?:the )?(?:asset |plot )?(.+))?$').firstMatch(rest);
@@ -122,6 +124,11 @@ class IntentParser {
       final sel = RegExp(r'^(select|choose|pick|tick|check|add)\s+(.+)$').firstMatch(t);
       if (sel != null) return Intent(IntentType.selectAssets, {'names': sel.group(2)!});
     }
+
+    // ----- task questions ("list all my tasks", "what do I have to do today",
+    // "unscheduled tasks on begur plot 4")
+    final tq = _taskQuery(t);
+    if (tq != null && (!ctx.formActive || RegExp(r'\btasks?\b').hasMatch(t))) return tq;
 
     // ----- sorting / filtering
     final sort = _sort(t);
@@ -189,6 +196,34 @@ class IntentParser {
     return t;
   }
 
+  Intent? _taskQuery(String t) {
+    final mentionsTasks = RegExp(r'\b(tasks?|to ?dos?|to-dos?|activities|activity|jobs?|work)\b').hasMatch(t) ||
+        RegExp(r'\b(what|anything) (do i have|i have|have i got) to do\b|\bwhat.?s (on|planned)\b.*\b(today|tomorrow)\b|\b(my )?(schedule|agenda|plan) (for )?(today|tomorrow)\b').hasMatch(t);
+    if (!mentionsTasks) return null;
+    // Commands, not questions.
+    if (RegExp(r'^(fill|do|complete|start|bulk fill|open|go to|goto|take me to|navigate to|switch to)\b').hasMatch(t) &&
+        !RegExp(r'\b(today|tomorrow|scheduled|unscheduled|pending|overdue|due|all)\b').hasMatch(t)) {
+      return null;
+    }
+    if (RegExp(r'\bwork\b').hasMatch(t) && !RegExp(r'\b(today|tomorrow|pending|my work|work (for|on))\b').hasMatch(t)) return null;
+    final kind = RegExp(r'\b(unscheduled|un scheduled|non scheduled|ad ?hoc|unplanned)\b').hasMatch(t)
+        ? 'unscheduled'
+        : RegExp(r'\b(scheduled|planned|calendar)\b').hasMatch(t)
+            ? 'scheduled'
+            : 'all';
+    final when = RegExp(r'\b(today|todays|today.?s|daily|this day|for the day)\b').hasMatch(t)
+        ? 'today'
+        : RegExp(r'\b(tomorrow)\b').hasMatch(t)
+            ? 'tomorrow'
+            : RegExp(r'\b(overdue|missed|late|pending|delayed)\b').hasMatch(t)
+                ? 'overdue'
+                : RegExp(r'\b(upcoming|next|coming|this week|later)\b').hasMatch(t)
+                    ? 'upcoming'
+                    : 'all';
+    final plot = RegExp(r'\b(?:on|for|of|in|at)\s+(?:the\s+)?(?:asset\s+|plot\s+|field\s+)?(?!today|tomorrow|the day|this week)(.+?)\??$').firstMatch(t)?.group(1);
+    return Intent(IntentType.tasksQuery, {'kind': kind, 'when': when, if (plot != null) 'asset': plot});
+  }
+
   bool _isScreen(String s) => _screen(s) != null;
 
   String? _screen(String target) {
@@ -205,11 +240,18 @@ class IntentParser {
 
   String? _choice(String t) {
     const ord = {
-      'first': '1', 'second': '2', 'third': '3', 'fourth': '4', 'fifth': '5', 'last': 'last',
-      '1st': '1', '2nd': '2', '3rd': '3', '4th': '4', '5th': '5', 'one': '1',
+      'first': '1', 'second': '2', 'third': '3', 'fourth': '4', 'fifth': '5', 'sixth': '6',
+      'last': 'last', 'final': 'last', 'bottom': 'last', 'top': '1', 'middle': '2',
+      '1st': '1', '2nd': '2', '3rd': '3', '4th': '4', '5th': '5', '6th': '6', 'one': '1',
     };
-    // "the second one", "second 1" (normaliser turns one into 1), "number 2", "option 3"
-    final c = t.replaceAll(RegExp(r'^(the |number |option |no\.? )+'), '').replaceAll(RegExp(r' (one|1)$'), '').trim();
+    // "the second one", "second 1" (normaliser turns one into 1), "number 2",
+    // "option 3", "go with the final one", "I'll take the last option"
+    final c = t
+        .replaceAll(RegExp(r'^(select|choose|pick|take|tick|use|open|go with|go for|i.?ll take|i will take|i want|i choose|i pick|it.?s|its|make it)\s+'), '')
+        .replaceAll(RegExp(r'^(the |number |option |no\.? |choice |item )+'), '')
+        .replaceAll(RegExp(r' (one|1|option|choice|item|entry|plot|type|alert|please)$'), '')
+        .replaceAll(RegExp(r' (one|1|option|choice|item|entry)$'), '')
+        .trim();
     if (ord.containsKey(c)) return ord[c];
     final m = RegExp(r'^(\d)$').firstMatch(c);
     return m?.group(1);

@@ -205,8 +205,14 @@ class _AssetDetailsScreenState extends State<AssetDetailsScreen> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Column(children: [
-            for (final t in a.tasks) TaskCard(title: t),
-            if (a.tasks.isEmpty) const Text('No tasks', style: TextStyle(color: GrowColors.textSecondary)),
+            for (final t in _app.repo.scheduledFor(a))
+              TaskCard(
+                  title: t.name,
+                  due: dueLabel(t.due, _app.repo.today),
+                  overdue: t.due.isBefore(_app.repo.today)),
+            for (final t in a.tasks) TaskCard(title: t, subtitle: 'Unscheduled'),
+            if (a.tasks.isEmpty && _app.repo.scheduledFor(a).isEmpty)
+              const Text('No tasks', style: TextStyle(color: GrowColors.textSecondary)),
           ]),
         ),
         const Padding(

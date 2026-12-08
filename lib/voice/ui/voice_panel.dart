@@ -294,11 +294,11 @@ class _PanelState extends State<_Panel> {
 
   Widget _controls(VoiceAgent agent) {
     final status = switch (agent.phase) {
-      AgentPhase.listening => agent.livePartial.isEmpty ? 'Listening… go ahead, take your time' : 'Listening… tap the mic when you\'re done',
+      AgentPhase.listening => 'Listening… let go when you\'re done',
       AgentPhase.thinking => 'Working on it…',
-      AgentPhase.speaking => 'Speaking… tap the mic to talk',
+      AgentPhase.speaking => 'Speaking… hold the mic to reply',
       AgentPhase.downloading => 'Downloading language pack…',
-      AgentPhase.idle => 'Tap the mic and speak',
+      AgentPhase.idle => agent.holdHint ? 'Keep holding the mic while you speak' : 'Hold the mic and speak',
     };
     final listening = agent.phase == AgentPhase.listening;
     final ring = listening ? 76 + 22 * agent.level : 76.0;
@@ -328,10 +328,12 @@ class _PanelState extends State<_Panel> {
                     color: listening ? GrowColors.green : GrowColors.primary,
                     shape: const CircleBorder(),
                     elevation: 3,
-                    child: InkWell(
+                    // Push-to-talk: records while held, sends on release.
+                    child: Listener(
                       key: const Key('voice_mic'),
-                      customBorder: const CircleBorder(),
-                      onTap: agent.micTap,
+                      onPointerDown: (_) => agent.holdStart(),
+                      onPointerUp: (_) => agent.holdEnd(),
+                      onPointerCancel: (_) => agent.holdEnd(),
                       child: SizedBox(
                         width: 64,
                         height: 64,

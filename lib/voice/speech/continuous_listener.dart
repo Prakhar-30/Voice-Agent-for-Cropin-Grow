@@ -45,6 +45,10 @@ class ContinuousListener {
   List<String> _phrases = const [];
   int _restarts = 0;
   bool _restarting = false;
+  bool _hold = false;
+  bool _releasing = false;
+  bool _starting = false;
+  bool _releaseRequested = false;
   DateTime _lastSegmentAt = DateTime.fromMillisecondsSinceEpoch(0);
 
   bool get active => _turn != null && !_turn!.isCompleted;
@@ -53,8 +57,15 @@ class ContinuousListener {
 
   /// Listens until the user finishes a turn. Returns null when cancelled or
   /// the user said nothing.
-  Future<Utterance?> listenTurn({required String localeId, List<String> phrases = const []}) async {
+  ///
+  /// With [hold] (push-to-talk) the turn never ends on silence: it lasts
+  /// until [release] (the user lets go of the mic) or [endpointer.maxTurn].
+  Future<Utterance?> listenTurn({required String localeId, List<String> phrases = const [], bool hold = false}) async {
+    _releaseRequested = false;
+    _starting = true;
     await cancel();
+    _hold = hold;
+    _releasing = false;
     _locale = localeId;
     _phrases = phrases;
     _segments.clear();
@@ -65,19 +76,38 @@ class ContinuousListener {
     _sub = engine.events.listen(_onEvent);
     _max = Timer(endpointer.maxTurn, finish);
     _armSilence();
+    final turn = _turn!;
     await engine.start(localeId: _locale, phrases: _phrases);
-    return _turn!.future;
+    _starting = false;
+    if (_releaseRequested) unawaited(release()); // let go while starting up
+    return turn.future;
+  }
+
+  /// The user let go of the mic: stop recording, wait briefly for the
+  /// recogniser's last words, and end the turn with exactly what was said.
+  Future<void> release({Duration grace = const Duration(milliseconds: 1200)}) async {
+    if (_starting) {
+      _releaseRequested = true;
+      return;
+    }
+    if (!active || _releasing) return;
+    _releasing = true;
+    _silence?.cancel();
+    final t = _turn!;
+    await engine.stop();
+    await Future.any([t.future, Future<void>.delayed(grace)]);
+    if (active) await finish(stopEngine: false);
   }
 
   /// User tapped "done" - finish with what we have.
-  Future<void> finish() async {
+  Future<void> finish({bool stopEngine = true}) async {
     if (!active) return;
     final text = TurnEndpointer.stripFillers(transcript);
     final conf = _confidences.isEmpty
         ? -1.0
         : _confidences.reduce((a, b) => a + b) / _confidences.length;
     _complete(text.isEmpty ? null : Utterance(text, conf));
-    await engine.stop();
+    if (stopEngine) await engine.stop();
   }
 
   Future<void> cancel() async {
@@ -97,6 +127,7 @@ class ContinuousListener {
 
   void _armSilence() {
     _silence?.cancel();
+    if (_hold) return; // push-to-talk: only releasing the mic ends the turn
     _silence = Timer(endpointer.silenceAllowance(transcript), finish);
   }
 
@@ -120,6 +151,11 @@ class ContinuousListener {
           _lastSegmentAt = DateTime.now();
           if (confidence > 0) _confidences.add(confidence);
         }
+        if (_releasing) {
+          _current = '';
+          finish(stopEngine: false);
+          return;
+        }
         _current = '';
         _partial.add(transcript);
         _armSilence();
@@ -130,6 +166,12 @@ class ContinuousListener {
       case EngineStopped(:final permanent):
         if (permanent) {
           finish();
+          return;
+        }
+        if (_releasing) {
+          // The last words can trail the stop signal by a moment.
+          _silence?.cancel();
+          _silence = Timer(const Duration(milliseconds: 300), () => finish(stopEngine: false));
           return;
         }
         // Flush a dangling partial as a segment, then restart instantly.
@@ -151,8 +193,9 @@ class ContinuousListener {
     _restarts++;
     // Small back-off only if the engine keeps failing instantly.
     if (_restarts > 3) await Future<void>.delayed(Duration(milliseconds: 120 * (_restarts - 3).clamp(1, 5)));
-    if (active) {
+    if (active && !_releasing) {
       await engine.start(localeId: _locale, phrases: _phrases);
+      if (_releasing) await engine.stop(); // let go while restarting
       if (active) _armSilence();
     }
     _restarting = false;

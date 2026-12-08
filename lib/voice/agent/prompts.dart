@@ -14,15 +14,15 @@ class Prompts {
 
   static const english = <String, String>{
     'greeting_first':
-        "Hi, I'm your Grow assistant. I can find farmers and plots, fill forms for you, raise alerts and answer questions about your farms. Go ahead, I'm listening.",
-    'greeting_return': "How can I help? I'm listening.",
+        "Hi, I'm your Grow assistant. I can find farmers and plots, fill forms for you, raise alerts, list your tasks and answer questions about your farms. Hold the mic and speak.",
+    'greeting_return': 'How can I help? Hold the mic and speak.',
     'listening': 'Listening…',
     'thinking': 'Working on it…',
     'not_understood': "Sorry, I didn't catch that.",
     'opening': 'Opening {screen}.',
     'cancelled': 'Okay, cancelled.',
     'done': 'Done.',
-    'form_intro': "Tell me the {form} details in any order. I'll fill them in and tell you what's left.",
+    'form_intro': 'Opened {form}. Say the details in one go, or answer one question at a time.',
     'filled': 'Filled {list}.',
     'check': 'Please check {field}: I heard {value}.',
     'left': 'Still left: {list}.',
@@ -55,14 +55,14 @@ class Prompts {
 
   /// Max three spoken examples per screen; shown as tappable chips too.
   static List<String> examplesFor(String route) => switch (route) {
-        'home' => ['Show crop health of begur plot 4', 'How many farmers do I have?', 'Open assets and search begur plot 4'],
+        'home' => ['What are my tasks today?', 'Raise an alert', 'Add a new farmer'],
         'farmers' => ['Add a new farmer', 'Find farmer Gopal Kumar', 'How many farmers?'],
         'assets' => ['Sort by area, max to min', 'Show only broccoli', 'Open begur plot 4'],
-        'tasks' => ['Fill task for begur plot 3 and Cropin plot-1', 'Select all', 'Next'],
+        'tasks' => ['What are my tasks today?', 'List all tasks', 'Unscheduled tasks on begur plot 4'],
         'reports' => ['Open Boletín meteorológico', 'Open weather and climate', 'Open Alertas'],
         'add_farmer' => ['Name Ramesh Gowda, mobile 98450 12345', 'Project Gopal Farm Broccoli, village Begur', "What's left?"],
         'add_asset' => ['Owned by Gopal Kumar, 10 acres, sandy loam', 'Irrigation bore well, project Gopal Task Demo', 'Use current location'],
-        'asset_details' => ['Raise an alert', "What's the crop health?", 'Any alerts on this plot?'],
+        'asset_details' => ['Raise an alert', 'Tasks on this plot', "What's the crop health?"],
         'alerts' => ['Raise alert', 'Go back'],
         'select_alert_type' => ['NO FA', 'Test Alert new', 'brocli_alert'],
         'raise_alert' => ['Affected area 2 acres, harvest loss 10 percent', 'Comment leaves turning yellow', 'Save'],

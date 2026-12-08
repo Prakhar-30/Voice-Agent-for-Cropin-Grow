@@ -59,6 +59,31 @@ class Asset {
   double get displayArea => auditedArea ?? declaredArea;
 }
 
+/// A crop-calendar task with a due date (package of practices).
+/// Unscheduled tasks are the ad-hoc task forms listed on a plot
+/// ([Asset.tasks]) that can be filled at any time.
+class ScheduledTask {
+  ScheduledTask({required this.name, required this.asset, required this.due, this.done = false});
+  final String name;
+  final Asset asset;
+  final DateTime due;
+  bool done;
+}
+
+const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/// "Due today", "Due tomorrow", "Overdue · 6 Dec", "Due 10 Dec".
+String dueLabel(DateTime due, DateTime today) {
+  final d = DateTime(due.year, due.month, due.day);
+  final t = DateTime(today.year, today.month, today.day);
+  final diff = d.difference(t).inDays;
+  final date = '${d.day} ${_months[d.month - 1]}';
+  if (diff == 0) return 'Due today';
+  if (diff == 1) return 'Due tomorrow';
+  if (diff < 0) return 'Overdue · $date';
+  return 'Due $date';
+}
+
 class AlertType {
   const AlertType(this.name, this.category,
       {this.description = '--', this.symptoms = '--', this.advice = '--'});

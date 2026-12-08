@@ -17,7 +17,7 @@ class HomeTab extends StatelessWidget {
     final app = AppScope.of(context);
     final asset = app.repo.assets.first;
     final alerts = app.repo.assets.fold<int>(0, (s, a) => s + a.alerts.length);
-    final tasks = app.repo.assets.fold<int>(0, (s, a) => s + a.tasks.length);
+    final tasks = app.repo.openTaskCount;
     Widget stat(String label, int n, IconData icon, int tab) => Expanded(
           child: InkWell(
             onTap: () => app.setTab(tab),

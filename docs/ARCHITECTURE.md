@@ -32,7 +32,9 @@
 | "what's left" / "read back" / "clear the village" | Review, read-back, clear a field |
 | "submit" | Explicit confirmation, then the screen's own submit |
 | "raise alert brocli alert" (on a plot) | Select alert type, then Raise Alert. The rest by voice: "affected area 2 acres harvest loss 10 percent comment leaves turning yellow" |
-| "raise an alert" (no type) | Reads the alert types as numbered choices |
+| "raise an alert" (no type) | Asks for the plot (any plot name, or a number), then reads the alert types as numbered choices ("the last one", "number 2", or the name). Reads the description, symptoms and advice, then asks each field in turn: affected area, harvest loss, comments ("skip" to leave out), photos, save |
+| "what are my tasks today" / "list out all the tasks" / "what about tomorrow" | Scheduled tasks (overdue, today, upcoming) and unscheduled tasks, on the Tasks page and spoken |
+| "scheduled tasks on begur plot 4" / "unscheduled tasks on begur plot 4" | That plot's crop-calendar tasks with due dates, or its ad-hoc task forms |
 | "sort by name z to a" / "filter broccoli" / "clear filters" | Sort sheet and Asset Filter |
 | "fill task for 10to20 and asset 1" → "next" | Fill Task selection, then "No Common Task" or the task list |
 | "how many farmers", "who owns begur plot 4", "sowing date of begur plot 4" | Answers from the repository. A missing sowing date offers to record it ("12 March") |
@@ -76,6 +78,11 @@
   - English recognition runs as `en_IN`, with Hinglish phrase hints.
 
 ## 5. Listening that doesn't cut people off
+
+- **Hold to talk.** The floating mic opens the panel. The panel's mic records only while it is held, and the turn is exactly what was said while holding; letting go sends it. Pauses while holding never end the turn. The assistant never starts listening by itself, so it cannot hear its own spoken reply.
+- **Forms, one question at a time.** After each answer the agent asks for the next required field ("What is the mobile number?"). A bare answer goes into the field just asked, unless it clearly matches another dropdown's option.
+
+The endpointing below is still used whenever a turn is not held (and by the on-device tests):
 
 - **`ContinuousListener`** (`lib/voice/speech/continuous_listener.dart`) sits on top of the platform recogniser. When the recogniser stops on its own, the listener restarts it and stitches the segments into one turn.
 - **`TurnEndpointer`** decides when the person has actually finished:

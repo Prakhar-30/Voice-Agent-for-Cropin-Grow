@@ -109,6 +109,15 @@ class VoiceAgent extends ChangeNotifier {
   bool _greeted = false;
   int _misunderstood = 0;
 
+  /// The form field the agent just asked for ("What is the affected
+  /// area?"), so a bare answer ("2") goes into it.
+  FieldSpec? _askedField;
+  final Set<String> _skipped = {};
+  bool _lastWasTasks = false;
+
+  /// Optional fields worth asking for, per form (all others stay on screen).
+  static const _askOptional = {'raise_alert': ['comments']};
+
   // ------------------------------------------------------------ dialogue state
   _PendingKind _pending = _PendingKind.none;
   Future<AgentReply> Function()? _onYes;
@@ -121,10 +130,9 @@ class VoiceAgent extends ChangeNotifier {
   String get _locale => languages.active.localeId;
 
   // ============================================================ lifecycle
-  /// Entry point: the floating mic. Opens the panel and starts listening
-  /// at once, so the user can tap and speak. The greeting is shown, not
-  /// spoken (speaking it would talk over the user); every reply after that
-  /// is spoken.
+  /// Entry point: the floating mic opens the panel. Nothing is recorded
+  /// until the user holds the panel's mic (push-to-talk), so the assistant
+  /// never hears its own voice.
   Future<void> open({String? context}) async {
     if (panelOpen) return;
     panelOpen = true;
@@ -133,17 +141,15 @@ class VoiceAgent extends ChangeNotifier {
     String greeting;
     if (!_greeted) {
       _greeted = true;
-      greeting = form != null
-          ? _p.t('form_intro', {'form': form.schema.title})
-          : '${Prompts.salutation(_clock())} ${_p.t('greeting_first')}';
+      greeting = form != null ? _formIntro(form).speech : '${Prompts.salutation(_clock())} ${_p.t('greeting_first')}';
     } else {
-      greeting = form != null ? _p.t('form_intro', {'form': form.schema.title}) : _p.t('greeting_return');
+      greeting = form != null ? _formIntro(form).speech : _p.t('greeting_return');
     }
     messages.add(ChatMessage(MessageFrom.agent, greeting));
     suggestions = Prompts.examplesFor(app.route);
     choices = [];
+    phase = AgentPhase.idle;
     notifyListeners();
-    if (!showKeyboard) unawaited(_listen());
   }
 
   Future<void> close() async {
@@ -158,16 +164,43 @@ class VoiceAgent extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Big mic button: barge-in while speaking, "done" while listening.
-  Future<void> micTap() async {
-    if (phase == AgentPhase.speaking) {
+  /// True for a moment after a press too short to record anything.
+  bool holdHint = false;
+  bool _holding = false;
+  DateTime? _holdStartedAt;
+
+  /// Push-to-talk: the mic records while it is held down.
+  Future<void> holdStart() async {
+    if (!panelOpen || phase == AgentPhase.thinking || phase == AgentPhase.downloading || phase == AgentPhase.listening) return;
+    holdHint = false;
+    _holding = true;
+    _holdStartedAt = DateTime.now();
+    HapticFeedback.mediumImpact();
+    if (phase == AgentPhase.speaking || speaker.isSpeaking) {
       await speaker.stop();
-      unawaited(_listen());
-    } else if (phase == AgentPhase.listening) {
-      await listener.finish();
-    } else if (phase == AgentPhase.idle) {
-      unawaited(_listen());
+      // Let the speaker go quiet before the mic opens.
+      await Future<void>.delayed(const Duration(milliseconds: 150));
     }
+    if (!_holding) return; // already let go
+    showKeyboard = false;
+    unawaited(_listen());
+  }
+
+  /// Released: process exactly what was said while holding.
+  Future<void> holdEnd() async {
+    _holding = false;
+    if (phase != AgentPhase.listening) return;
+    final held = DateTime.now().difference(_holdStartedAt ?? DateTime.now());
+    if (held < const Duration(milliseconds: 350) && listener.transcript.isEmpty) {
+      // A tap, not a hold: explain instead of sending nothing.
+      await listener.cancel();
+      holdHint = true;
+      phase = AgentPhase.idle;
+      notifyListeners();
+      return;
+    }
+    HapticFeedback.lightImpact();
+    await listener.release();
   }
 
   void toggleKeyboard() {
@@ -188,7 +221,7 @@ class VoiceAgent extends ChangeNotifier {
     phase = AgentPhase.listening;
     livePartial = '';
     notifyListeners();
-    final u = await listener.listenTurn(localeId: _locale, phrases: _vocabulary());
+    final u = await listener.listenTurn(localeId: _locale, phrases: _vocabulary(), hold: true);
     if (!panelOpen) return;
     if (u == null) {
       phase = AgentPhase.idle;
@@ -221,7 +254,8 @@ class VoiceAgent extends ChangeNotifier {
     if (!panelOpen) return;
     phase = AgentPhase.idle;
     notifyListeners();
-    if (r.listenAfter && !showKeyboard && !showLanguagePicker) unawaited(_listen());
+    // Push-to-talk: never start listening on our own (the mic would pick up
+    // the reply that was just spoken).
   }
 
   // ============================================================ turn handling
@@ -246,6 +280,10 @@ class VoiceAgent extends ChangeNotifier {
 
   Future<AgentReply> _respond(String text, String raw, double confidence) async {
     final form = app.activeForm;
+    if (form == null || (_askedField != null && form.schema.field(_askedField!.key) != _askedField)) {
+      _askedField = null;
+      _skipped.clear();
+    }
     final ctx = ParseContext(
       route: app.route,
       formActive: form != null,
@@ -280,12 +318,17 @@ class VoiceAgent extends ChangeNotifier {
       _clearPending();
     }
     if (_pending == _PendingKind.choice && _freeform != null) {
-      final r = _freeform!(text);
-      if (r != null) {
-        _clearPending();
-        choices = [];
-        return r;
-      }
+      // Clear first: the answer may itself ask a new question (plot ->
+      // "which alert type?"), whose pending state must survive.
+      final f = _freeform!;
+      final saved = (_pending, _onYes, _onNo, _freeform);
+      _clearPending();
+      final r = f(text);
+      if (r != null) return r;
+      _pending = saved.$1;
+      _onYes = saved.$2;
+      _onNo = saved.$3;
+      _freeform = saved.$4;
     }
     if (_pending == _PendingKind.choice && choices.isNotEmpty) {
       final picked = _pickChoice(intent, text);
@@ -295,10 +338,21 @@ class VoiceAgent extends ChangeNotifier {
         return picked.onPick();
       }
       if (intent.type == IntentType.unknown || intent.type == IntentType.formFill) {
-        return AgentReply('Which one? Say the number or the name.', choices: choices);
+        return AgentReply('I heard "$raw", which isn\'t one of these. Say a number from 1 to ${choices.length}, or the name. You can also tap one.',
+            choices: choices);
       }
       _clearPending();
     }
+
+    // Follow-up to a task question: "what about tomorrow?", "and on begur plot 3?"
+    if (intent.type == IntentType.unknown && _lastWasTasks) {
+      final m = RegExp(r'^(?:what about|how about|and|also|what of|then)\s+(.+?)\??$').firstMatch(text.toLowerCase().trim());
+      if (m != null) {
+        final again = _parser.parse('tasks ${m.group(1)}', ctx: ctx);
+        if (again.type == IntentType.tasksQuery) intent = again;
+      }
+    }
+    _lastWasTasks = intent.type == IntentType.tasksQuery || (intent.type == IntentType.unknown && _lastWasTasks);
 
     // 3. On a form, values beat look-alike commands ("comment: rain damage").
     if (form != null && _looksLikeFormData(intent, text, form.schema)) {
@@ -337,8 +391,17 @@ class VoiceAgent extends ChangeNotifier {
       final i = int.tryParse(c);
       if (i != null && i >= 1 && i <= choices.length) return choices[i - 1];
     }
-    final best = Fuzzy.best(text, choices, (Choice ch) => ch.label);
-    return best != null && best.value >= 0.75 ? best.key : null;
+    // A name: "begur plot 3", "select test alert new", "it's the NO FA one".
+    final said = text
+        .toLowerCase()
+        .replaceAll(RegExp(r'^(select|choose|pick|take|use|open|go with|go for|i.?ll take|i want|it.?s|its|the|for|on)\s+'), '')
+        .replaceAll(RegExp(r'\s+(one|please|option|alert|type)$'), '')
+        .trim();
+    String clean(String l) => l.replaceAll(RegExp(r'/CA-\d+$'), '').replaceAll('_', ' ');
+    final best = Fuzzy.best(said, choices, (Choice ch) => clean(ch.label));
+    if (best != null && best.value >= 0.72) return best.key;
+    final sub = Fuzzy.best(said, choices, (Choice ch) => '${clean(ch.label)} ${ch.subtitle}');
+    return sub != null && sub.value >= 0.8 ? sub.key : null;
   }
 
   void _clearPending() {
@@ -360,6 +423,10 @@ class VoiceAgent extends ChangeNotifier {
     _pending = _PendingKind.choice;
     return AgentReply(speech, choices: list);
   }
+
+  /// "1, NO FA. 2, brocli alert. 3, Test Alert new."
+  static String _numbered(List<String> names) =>
+      [for (var i = 0; i < names.length; i++) '${i + 1}, ${names[i].replaceAll('_', ' ')}'].join('. ');
 
   // ============================================================ dispatch
   Future<AgentReply> _dispatch(Intent i, String text, double confidence) async {
@@ -400,12 +467,12 @@ class VoiceAgent extends ChangeNotifier {
         final s = app.openAddFarmer();
         final rest = i['rest'] ?? '';
         if (rest.isNotEmpty) return _fill(s, rest, confidence, intro: 'Opened Add Farmer. ');
-        return AgentReply(_p.t('form_intro', {'form': 'farmer'}), suggestions: Prompts.examplesFor('add_farmer'));
+        return _formIntro(s);
       case IntentType.addAsset:
         final s = app.openAddAsset();
         final rest = i['rest'] ?? '';
         if (rest.isNotEmpty) return _fill(s, rest, confidence, intro: 'Opened Add Asset. ');
-        return AgentReply(_p.t('form_intro', {'form': 'asset'}), suggestions: Prompts.examplesFor('add_asset'));
+        return _formIntro(s);
       case IntentType.raiseAlert:
         return _raiseAlert(i['alertType'], i['asset'], text);
       case IntentType.selectAlertType:
@@ -468,7 +535,7 @@ class VoiceAgent extends ChangeNotifier {
       case IntentType.alertsQuery:
         return _alerts(i['asset'], text);
       case IntentType.tasksQuery:
-        return _tasks(i['asset'], text);
+        return _tasks(i['asset'], text, kind: i['kind'] ?? 'all', when: i['when'] ?? 'all');
       case IntentType.farmerQuery:
         return _farmer(i['name']!);
       case IntentType.unknown:
@@ -490,11 +557,9 @@ class VoiceAgent extends ChangeNotifier {
         return AgentReply(_p.t('opening', {'screen': Prompts.screenName(screen)}),
             suggestions: Prompts.examplesFor(screen));
       case 'add_farmer':
-        app.openAddFarmer();
-        return AgentReply(_p.t('form_intro', {'form': 'farmer'}), suggestions: Prompts.examplesFor('add_farmer'));
+        return _formIntro(app.openAddFarmer());
       case 'add_asset':
-        app.openAddAsset();
-        return AgentReply(_p.t('form_intro', {'form': 'asset'}), suggestions: Prompts.examplesFor('add_asset'));
+        return _formIntro(app.openAddAsset());
       case 'fill_task':
         app.openFillTask();
         return AgentReply('Opened Fill Task. Which assets? Say their names, or "select all".');
@@ -622,7 +687,7 @@ class VoiceAgent extends ChangeNotifier {
   Future<AgentReply> _raiseAlert(String? typeQuery, String? assetQuery, String text) async {
     final asset = _resolveAsset(assetQuery, text);
     if (asset == null) {
-      final reply = _choose('Which plot is the alert for? Say its name, or pick one below.',
+      final reply = _choose('Which plot is the alert for? Say the plot name, or a number from the list.',
           _assetChoices(app.repo.assets.take(4).toList(), (a) => _raiseAlert(typeQuery, a.name, '')));
       // Any plot can be named, not only the four shown.
       _freeform = (t) {
@@ -641,19 +706,28 @@ class VoiceAgent extends ChangeNotifier {
     if (type == null) {
       if (app.route != 'select_alert_type') app.openSelectAlertType(asset);
       final types = app.repo.alertTypes;
-      return _choose('Raising an alert on ${asset.caName}. Which type: ${Prompts.join(types.map((t) => '${t.name}, ${t.category}').toList())}?',
+      final heard = (typeQuery ?? '').trim();
+      final lead = heard.isEmpty ? 'Raising an alert on ${asset.caName}.' : 'I heard "$heard", which isn\'t an alert type.';
+      return _choose('$lead Which alert type? ${_numbered(types.map((t) => t.name).toList())}. Say the number or the name.',
           [for (final t in types) Choice(t.name, t.category, () => _raiseAlert(t.name, asset.name, ''))]);
     }
     final replace = app.route == 'select_alert_type';
     final s = app.openRaiseAlert(asset, type, replace: replace);
-    final advice = type.advice != '--' ? ' Advice: ${type.advice}.' : '';
+    final advice = _alertDetails(type);
     // Values said in the same breath ("raise NO FA on begur plot 4, 2 acres, 10 percent").
     final extra = FieldExtractor(now: _clock()).extract(text, s.schema);
     if (extra.updates.isNotEmpty) {
       return _fill(s, text, 1, intro: 'Raising ${type.label} on ${asset.caName}.$advice ');
     }
-    return AgentReply('Raising ${type.label} on ${asset.caName}.$advice Tell me the affected area in acres, the harvest loss percent, and any comments.',
-        suggestions: Prompts.examplesFor('raise_alert'));
+    _skipped.clear();
+    return AgentReply('Raising ${type.label} on ${asset.caName}.${_alertDetails(type)} ${_nextStep(s)}',
+        suggestions: Prompts.examplesFor('raise_alert'), review: _review(s));
+  }
+
+  /// The read-only boxes on the Raise alert screen, read out.
+  String _alertDetails(AlertType t) {
+    String v(String x) => x.trim().isEmpty || x.trim() == '--' ? 'none given' : x;
+    return ' Description: ${v(t.description)}. Symptoms: ${v(t.symptoms)}. Advice: ${v(t.advice)}. Impacted area is ticked.';
   }
 
   AgentReply _alertsReply(Asset a) {
@@ -716,14 +790,111 @@ class VoiceAgent extends ChangeNotifier {
     ]);
   }
 
-  Future<AgentReply> _tasks(String? assetQuery, String text) async {
-    final a = _resolveAsset(assetQuery, text);
-    if (a != null) {
-      if (a.tasks.isEmpty) return AgentReply('${a.caName} has no tasks.');
-      return AgentReply('${a.caName} has ${a.tasks.length} ${a.tasks.length == 1 ? 'task' : 'tasks'}: ${Prompts.join(a.tasks)}.');
+  /// Scheduled (crop calendar, with due dates) and unscheduled (ad-hoc task
+  /// forms on a plot) tasks, for one plot or all of them.
+  AgentReply _tasks(String? assetQuery, String text, {required String kind, required String when}) {
+    final repo = app.repo;
+    final today = repo.today;
+    String due(ScheduledTask t) {
+      final l = dueLabel(t.due, today);
+      return l.startsWith('Overdue') ? 'overdue since ${l.split('· ').last}' : l.replaceFirst('Due', 'due');
     }
-    final plans = app.repo.taskPlans.keys.toList();
-    return AgentReply('You have ${plans.length} task plans: ${Prompts.join(plans)}. Say fill task to bulk fill.');
+
+    String s(int n, String w) => '$n $w${n == 1 ? '' : 's'}';
+    String tasksOn(List<ScheduledTask> list, {bool withDue = false}) {
+      if (withDue) {
+        // "Irrigation on begur plot 3 tomorrow, Pest scouting on begur plot 4 on 10 Dec"
+        String when(ScheduledTask t) {
+          final l = dueLabel(t.due, today);
+          if (l == 'Due today') return 'today';
+          if (l == 'Due tomorrow') return 'tomorrow';
+          if (l.startsWith('Overdue')) return 'since ${l.split('· ').last}';
+          return 'on ${l.replaceFirst('Due ', '')}';
+        }
+
+        return Prompts.join([for (final t in list) '${t.name} on ${t.asset.name} ${when(t)}']);
+      }
+      // "Irrigation and Weeding on begur plot 4, Fungicide spray on Cropin plot-1"
+      final byPlot = <Asset, List<ScheduledTask>>{};
+      for (final t in list) {
+        byPlot.putIfAbsent(t.asset, () => []).add(t);
+      }
+      return Prompts.join([
+        for (final e in byPlot.entries)
+          '${Prompts.join(e.value.map((t) => withDue ? '${t.name}, ${due(t)}' : t.name).toList())} on ${e.key.name}',
+      ]);
+    }
+
+    // ----- one plot
+    final q = assetQuery?.replaceAll(RegExp(r'\s*\b(for |on )?(today|tomorrow|this week)$'), '').trim();
+    final a = (q == null || q.isEmpty) ? null : _resolveAsset(q, text);
+    if (a != null) {
+      final sched = repo.scheduledFor(a).where((t) {
+        final d = DateTime(t.due.year, t.due.month, t.due.day);
+        return switch (when) {
+          'today' => d == today,
+          'tomorrow' => d == today.add(const Duration(days: 1)),
+          'overdue' => d.isBefore(today),
+          'upcoming' => d.isAfter(today),
+          _ => true,
+        };
+      }).toList();
+      final parts = <String>[];
+      if (kind != 'unscheduled') {
+        parts.add(sched.isEmpty
+            ? 'No scheduled tasks${when == 'all' ? '' : ' ${when == 'overdue' ? 'overdue' : 'for $when'}'} on ${a.caName}.'
+            : '${a.caName} has ${s(sched.length, 'scheduled task')}: ${Prompts.join(sched.map((t) => '${t.name}, ${due(t)}').toList())}.');
+      }
+      if (kind != 'scheduled') {
+        parts.add(a.tasks.isEmpty
+            ? 'No unscheduled tasks on ${a.caName}.'
+            : '${s(a.tasks.length, 'unscheduled task')}${kind == 'unscheduled' ? ' on ${a.caName}' : ''}: ${Prompts.join(a.tasks)}. You can fill ${a.tasks.length == 1 ? 'it' : 'them'} any time.');
+      }
+      return AgentReply(parts.join(' '), suggestions: const ['Fill task', 'List all my tasks']);
+    }
+
+    // ----- all plots
+    app.goTab('tasks');
+    final overdue = repo.overdue(today);
+    final dueToday = repo.dueOn(today);
+    final tomorrow = repo.dueOn(today.add(const Duration(days: 1)));
+    final upcoming = repo.upcoming(today);
+    final unscheduled = repo.unscheduledTasks;
+    String unschedLine() {
+      final byTask = <String, List<String>>{};
+      for (final u in unscheduled) {
+        byTask.putIfAbsent(u.task, () => []).add(u.asset.name);
+      }
+      return '${s(unscheduled.length, 'unscheduled task')}, which you can fill any time: '
+          '${Prompts.join([for (final e in byTask.entries) '${e.key} on ${Prompts.join(e.value)}'])}.';
+    }
+
+    final parts = <String>[];
+    if (kind == 'unscheduled') {
+      parts.add(unscheduled.isEmpty ? 'You have no unscheduled tasks.' : 'You have ${unschedLine()}');
+      return AgentReply(parts.join(' '), suggestions: const ['Fill task', 'What are my tasks today?']);
+    }
+    switch (when) {
+      case 'today':
+        parts.add(dueToday.isEmpty ? 'Nothing is scheduled for today.' : 'Today you have ${s(dueToday.length, 'task')}: ${tasksOn(dueToday)}.');
+        if (overdue.isNotEmpty) parts.add('Also ${overdue.length} overdue: ${tasksOn(overdue)}.');
+      case 'tomorrow':
+        parts.add(tomorrow.isEmpty ? 'Nothing is scheduled for tomorrow.' : 'Tomorrow you have ${s(tomorrow.length, 'task')}: ${tasksOn(tomorrow)}.');
+      case 'overdue':
+        parts.add(overdue.isEmpty ? 'No tasks are overdue.' : '${s(overdue.length, 'task')} overdue: ${tasksOn(overdue, withDue: true)}.');
+      case 'upcoming':
+        parts.add(upcoming.isEmpty ? 'No upcoming tasks.' : '${s(upcoming.length, 'upcoming task')}: ${tasksOn(upcoming, withDue: true)}.');
+      default:
+        final total = overdue.length + dueToday.length + upcoming.length;
+        parts.add('You have ${s(total, 'scheduled task')}: ${overdue.length} overdue, ${dueToday.length} due today and ${upcoming.length} coming up.');
+        if (overdue.isNotEmpty) parts.add('Overdue: ${tasksOn(overdue)}.');
+        if (dueToday.isNotEmpty) parts.add('Today: ${tasksOn(dueToday)}.');
+        if (upcoming.isNotEmpty) parts.add('Coming up: ${tasksOn(upcoming, withDue: true)}.');
+    }
+    if (kind == 'all' && when == 'all') {
+      parts.add(unscheduled.isEmpty ? 'No unscheduled tasks.' : 'And ${unschedLine()}');
+    }
+    return AgentReply(parts.join(' '), suggestions: const ['What are my tasks today?', 'Unscheduled tasks on begur plot 4', 'Fill task']);
   }
 
   // ============================================================ reports
@@ -763,7 +934,36 @@ class VoiceAgent extends ChangeNotifier {
 
   // ============================================================ forms
   Future<AgentReply> _fill(FormSession s, String text, double confidence, {String intro = ''}) async {
-    final res = FieldExtractor(now: _clock()).extract(text, s.schema);
+    final extractor = FieldExtractor(now: _clock());
+    var res = extractor.extract(text, s.schema);
+    final asked = _askedField;
+    if (asked != null && s.schema.field(asked.key) == asked) {
+      // "skip" / "no comments" for an optional field we asked about.
+      if (!asked.required && RegExp(r'^(skip|no|nope|none|nothing|no comments?|not needed|leave it|next)\b', caseSensitive: false).hasMatch(text.trim())) {
+        _skipped.add(asked.key);
+        _askedField = null;
+        return AgentReply('Okay, skipped ${_p.label(asked.key, asked.label)}. ${_nextStep(s)}'.trim(),
+            review: _review(s), suggestions: _formSuggestions(s));
+      }
+      if (!res.updates.any((u) => u.key == asked.key)) {
+        // A bare answer that is clearly one of another dropdown's options
+        // ("Karnataka Pilot" while we asked the name) goes to that dropdown.
+        FieldSpec? optionOwner;
+        if (res.updates.isEmpty && text.trim().split(RegExp(r'\s+')).length <= 5) {
+          for (final f in s.schema.fields.where((f) => f.type == FieldType.select && f.options.isNotEmpty && f.key != asked.key)) {
+            final b = Fuzzy.best(text, f.options, (String o) => o);
+            if (b != null && b.value >= 0.9 && s[f.key].isEmpty) {
+              optionOwner = f;
+              break;
+            }
+          }
+        }
+        final target = optionOwner ?? asked;
+        final label = target.label.replaceAll(RegExp(r'\s*\(.*?\)'), '');
+        final alt = extractor.extract('$label $text', s.schema);
+        if (alt.updates.any((u) => u.key == target.key) && res.updates.length <= 1) res = alt;
+      }
+    }
     final report = _merger.apply(s, res, sttConfidence: confidence);
     final parts = <String>[];
     if (intro.isNotEmpty) parts.add(intro.trim());
@@ -771,6 +971,13 @@ class VoiceAgent extends ChangeNotifier {
     String lbl(FieldSpec f) => _p.label(f.key, f.label);
     String val(MergeChange c) => Prompts.speakDigits(c.value);
 
+    if (report.heardNothing && asked != null) {
+      final name = _p.label(asked.key, asked.label).replaceAll(RegExp(r'\s*\(.*?\)'), '').toLowerCase();
+      final opts = asked.options.isNotEmpty ? ' Options are ${Prompts.join(asked.options.take(6).toList())}.' : '';
+      final again = _nextStep(s);
+      return AgentReply('I heard "$text", which doesn\'t fit the $name.$opts $again'.trim(),
+          review: _review(s), suggestions: _formSuggestions(s));
+    }
     if (report.heardNothing) {
       return AgentReply(
           "I didn't catch any ${s.schema.title} details. Try saying the field name and then the value, like: ${Prompts.examplesFor(app.route).first}.",
@@ -812,7 +1019,7 @@ class VoiceAgent extends ChangeNotifier {
         parts.add("I couldn't read ${lbl(f)}${c.note != null ? ', ${c.note}' : ''}.");
       }
     }
-    final summary = _leftLine(s);
+    final summary = _nextStep(s);
     if (summary.isNotEmpty) parts.add(summary);
 
     // A doubtful value that conflicts with an earlier one -> "yes" keeps it.
@@ -823,26 +1030,69 @@ class VoiceAgent extends ChangeNotifier {
         for (final c in conflict) {
           s.confirm(c.field.key);
         }
-        return AgentReply('Kept the new value. ${_leftLine(s)}'.trim(), review: _review(s));
+        return AgentReply('Kept the new value. ${_nextStep(s)}'.trim(), review: _review(s));
       };
       _onNo = () async {
         for (final c in conflict) {
           s.set(c.field.key, FieldState(value: c.previous!, status: FieldStatus.filled, source: FieldSource.voice));
         }
-        return AgentReply('Restored the earlier value. ${_leftLine(s)}'.trim(), review: _review(s));
+        return AgentReply('Restored the earlier value. ${_nextStep(s)}'.trim(), review: _review(s));
       };
     }
     return AgentReply(parts.join(' '), review: _review(s), suggestions: _formSuggestions(s));
   }
 
-  String _leftLine(FormSession s) {
+  /// "Opened Add Farmer. Say the details in one go, or answer one question
+  /// at a time. What is the farmer name?"
+  AgentReply _formIntro(FormSession s) {
+    _skipped.clear();
+    return AgentReply('${_p.t('form_intro', {'form': s.schema.title})} ${_nextStep(s)}'.trim(),
+        suggestions: Prompts.examplesFor(s.schema.id), review: _review(s));
+  }
+
+  static const _questions = {
+    'farmerName': "What is the farmer's name?",
+    'mobile': 'What is the mobile number?',
+    'formattedAddress': 'What is the address?',
+    'belongsTo': 'Which farmer does this plot belong to?',
+    'declaredArea': 'What is the declared area, in acres?',
+    'soilType': 'What is the soil type?',
+    'irrigationType': 'What is the irrigation type?',
+    'affectedArea': 'What is the affected area, in acres?',
+    'harvestLoss': 'What is the harvest loss, in percent?',
+  };
+
+  /// Asks for the next thing the form needs, one field at a time:
+  /// required fields, then the optional ones worth asking, then photos.
+  String _nextStep(FormSession s) {
+    _askedField = null;
     final missing = s.missingRequired;
     final nonMedia = missing.where((f) => f.type != FieldType.media).toList();
-    if (nonMedia.isNotEmpty) {
-      final names = nonMedia.map((f) => _p.label(f.key, f.label)).toList();
-      return '${_p.t('left', {'list': Prompts.join(names)})} Say it now, or fill it on screen.';
+    String question(FieldSpec f) {
+      final english = languages.active.bundled;
+      if (english && _questions.containsKey(f.key)) return _questions[f.key]!;
+      final unit = RegExp(r'\((.*?)\)').firstMatch(f.label)?.group(1);
+      final name = _p.label(f.key, f.label).replaceAll(RegExp(r'\s*\(.*?\)'), '');
+      final u = unit == null ? '' : unit == '%' ? ', in percent' : ', in ${unit}s';
+      return f.type == FieldType.select && f.options.isNotEmpty && f.options.length <= 4
+          ? 'Which ${english ? name.toLowerCase() : name}: ${Prompts.join(f.options)}?'
+          : 'What is the ${english ? name.toLowerCase() : name}$u?';
     }
-    if (missing.isNotEmpty) return _p.t('photos');
+
+    if (nonMedia.isNotEmpty) {
+      final f = nonMedia.first;
+      _askedField = f;
+      final more = nonMedia.length - 1;
+      return '${question(f)}${more > 0 ? ' (${more == 1 ? '1 more required field' : '$more more required fields'} after this.)' : ''}';
+    }
+    for (final key in _askOptional[s.schema.id] ?? const <String>[]) {
+      final f = s.schema.field(key);
+      if (f != null && s[key].isEmpty && !_skipped.contains(key)) {
+        _askedField = f;
+        return 'Any ${_p.label(f.key, f.label).toLowerCase()}? Say them, or say skip.';
+      }
+    }
+    if (missing.isNotEmpty) return '${_p.t('photos')} Then say save.';
     if (s.doubtful.isNotEmpty) return 'Once the highlighted fields are checked, say submit.';
     return _p.t('all_done');
   }
@@ -902,7 +1152,7 @@ class VoiceAgent extends ChangeNotifier {
     if (h == null || s == null || h.submit == null) return AgentReply('There is nothing to submit on this screen.');
     final missing = s.missingRequired;
     if (missing.isNotEmpty || s.doubtful.isNotEmpty) {
-      return AgentReply("I can't submit yet. ${_leftLine(s)}", review: _review(s), suggestions: _formSuggestions(s));
+      return AgentReply("I can't submit yet. ${_nextStep(s)}", review: _review(s), suggestions: _formSuggestions(s));
     }
     return _ask('${_p.t('confirm_submit')} ${_shortRecap(s)}', () async {
       final err = await h.submit!();
@@ -948,8 +1198,7 @@ class VoiceAgent extends ChangeNotifier {
         return AgentReply('You have ${a.length} assets covering ${total.toStringAsFixed(0)} declared acres.'
             '${list ? ' Newest: ${Prompts.join(a.take(3).map((x) => x.caName).toList())}.' : ''}');
       case 'tasks':
-        final n = app.repo.assets.fold<int>(0, (s, x) => s + x.tasks.length);
-        return AgentReply('There are $n open tasks across ${app.repo.taskPlans.length} task plans.');
+        return _tasks(null, '', kind: 'all', when: 'all');
       case 'alerts':
         final n = app.repo.assets.fold<int>(0, (s, x) => s + x.alerts.length);
         return AgentReply(n == 0 ? 'There are no alerts. All plots are pest and disease free.' : 'There are $n alerts.');

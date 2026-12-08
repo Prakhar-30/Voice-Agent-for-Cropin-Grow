@@ -59,19 +59,144 @@ void main() {
     addTearDown(tester.view.reset);
   }
 
-  testWidgets('floating mic opens the assistant already listening', (tester) async {
+  testWidgets('floating mic opens the assistant; hold the mic to talk, let go to send', (tester) async {
     await boot(tester);
+    final engine = ManualSpeechEngine();
+    agent = VoiceAgent(
+      app: app,
+      engine: engine,
+      speaker: speaker,
+      languages: LanguagePackManager(downloader: FileDownloader()),
+      clock: () => DateTime(2026, 12, 8, 14, 10),
+    );
+    await tester.pumpWidget(CropinGrowApp(app: app, agent: agent));
+    await tester.pumpAndSettle();
     // Not in the top bar any more.
     expect(find.byKey(const Key('mic_action')), findsNothing);
     await tester.tap(find.byKey(const Key('voice_bubble')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('voice_panel')), findsOneWidget);
-    expect(find.byKey(const Key('voice_bubble')), findsNothing);
     expect(agent.messages.first.text, startsWith('Good afternoon!'));
+    // Nothing is recorded until the mic is held.
+    expect(agent.phase, AgentPhase.idle);
+    expect(find.text('Hold the mic and speak'), findsOneWidget);
+
+    final hold = await tester.startGesture(tester.getCenter(find.byKey(const Key('voice_mic'))));
+    await tester.pump(const Duration(milliseconds: 50));
     expect(agent.phase, AgentPhase.listening);
-    // The panel's button is a mic (no stop icon) while listening.
-    expect(find.descendant(of: find.byKey(const Key('voice_mic')), matching: find.byIcon(Icons.stop)), findsNothing);
-    expect(agent.suggestions, hasLength(3));
+    engine.emitPartial('how many farmers');
+    await tester.pump(const Duration(seconds: 4)); // a long pause while holding
+    expect(agent.phase, AgentPhase.listening, reason: 'holding = still talking, whatever the pause');
+    engine.emitPartial('how many farmers do I have');
+    await tester.pump(const Duration(milliseconds: 600));
+    await hold.up();
+    await tester.pump(const Duration(milliseconds: 1300)); // grace for the last words
+    await tester.pumpAndSettle();
+    expect(agent.messages.where((m) => m.from == MessageFrom.user).last.text, 'how many farmers do I have');
+    expect(speaker.spoken.last, 'You have 52 farmers.');
+    // After replying it does not listen on its own (it would hear itself).
+    expect(agent.phase, AgentPhase.idle);
+
+    // A quick tap explains instead of sending nothing.
+    final tap = await tester.startGesture(tester.getCenter(find.byKey(const Key('voice_mic'))));
+    await tester.pump(const Duration(milliseconds: 80));
+    await tap.up();
+    await tester.pumpAndSettle();
+    expect(find.text('Keep holding the mic while you speak'), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('tasks: today, all, scheduled and unscheduled on a plot', (tester) async {
+    await boot(tester);
+    var r = await say(tester, 'list out all the task that I have to do today');
+    expect(r.speech, startsWith('Today you have 6 tasks:'));
+    expect(r.speech, contains('Irrigation and Top dressing - Urea on begur plot 4'));
+    expect(r.speech, contains('Also 2 overdue'));
+    expect(app.tab, 3, reason: 'Tasks page opens');
+
+    r = await say(tester, 'list out all the tasks');
+    expect(r.speech, contains('scheduled tasks: 2 overdue, 6 due today and 7 coming up'));
+    expect(r.speech, contains('unscheduled tasks, which you can fill any time'));
+
+    r = await say(tester, 'what do I have to do today?');
+    expect(r.speech, startsWith('Today you have'));
+
+    r = await say(tester, 'show me the unscheduled tasks on begur plot 4');
+    expect(r.speech, contains('mobile test epa'));
+    expect(r.speech, isNot(contains('Weeding')));
+
+    r = await say(tester, 'scheduled tasks for begur plot 4');
+    expect(r.speech, contains('begur plot 4/CA-1 has 4 scheduled tasks'));
+    expect(r.speech, contains('Weeding, overdue since'));
+    expect(r.speech, contains('Irrigation, due today'));
+
+    r = await say(tester, 'what tasks are on raichur cotton 1');
+    expect(r.speech, contains('Bollworm scouting'));
+    expect(r.speech, contains('Pest scouting'));
+
+    r = await say(tester, 'any overdue tasks?');
+    expect(r.speech, startsWith('2 tasks overdue'));
+    await finish(tester);
+  });
+
+  testWidgets('raise an alert fully by voice: plot by name, type by position, every field', (tester) async {
+    await boot(tester);
+    var r = await say(tester, "let's raise an alert");
+    expect(r.speech, startsWith('Which plot'));
+    r = await say(tester, 'Begur plot 3');
+    expect(r.speech, contains('Which alert type? 1, NO FA. 2, brocli alert. 3, Test Alert new.'));
+    r = await say(tester, 'the final one');
+    expect(app.route, 'raise_alert');
+    expect(r.speech, contains('Raising Test Alert new (Compliance) on begur plot 3/CA-1.'));
+    expect(r.speech, contains('Description: none given. Symptoms: none given. Advice: test.'));
+    expect(r.speech, endsWith('What is the affected area, in acres? (1 more required field after this.)'));
+    final s = app.activeForm!;
+    r = await say(tester, '2');
+    expect(s.value('affectedArea'), '2');
+    expect(r.speech, contains('What is the harvest loss, in percent?'));
+    r = await say(tester, '10');
+    expect(s.value('harvestLoss'), '10');
+    expect(r.speech, contains('Any comments? Say them, or say skip.'));
+    r = await say(tester, 'leaves are turning yellow near the bund');
+    expect(s.value('comments').toLowerCase(), contains('leaves are turning yellow'));
+    expect(r.speech, contains('Tap Take Photos'));
+    s.markAttached('photos');
+    r = await say(tester, 'save');
+    expect(r.speech, contains('Affected Area (acre) 2'));
+    await say(tester, 'yes');
+    expect(app.repo.assets.firstWhere((a) => a.name == 'begur plot 3').alerts, hasLength(1));
+    await finish(tester);
+  });
+
+  testWidgets('list choices by voice: names, numbers, "last", and skip optional', (tester) async {
+    await boot(tester);
+    var r = await say(tester, 'raise NO FA on begur plot 3');
+    expect(app.route, 'raise_alert');
+    expect(r.speech, contains('Raising NO FA (Disease) on begur plot 3/CA-1.'));
+    r = await say(tester, 'affected area 1.5 acre and harvest loss 5 percent');
+    expect(r.speech, contains('Any comments?'));
+    r = await say(tester, 'skip');
+    expect(r.speech, startsWith('Okay, skipped Comments.'));
+    app.back();
+    await tester.pumpAndSettle();
+    await agent.close();
+    await tester.pumpAndSettle();
+
+    for (final pick in ['number 2', 'second one', 'the second option', 'brocli alert', 'go with the last one', 'test alert new', '3']) {
+      await say(tester, 'raise an alert on begur plot 4');
+      final r2 = await say(tester, pick);
+      expect(app.route, 'raise_alert', reason: pick);
+      expect(r2.speech, startsWith('Raising'), reason: pick);
+      app.back();
+      await tester.pumpAndSettle();
+      app.back();
+      await tester.pumpAndSettle();
+      await agent.close();
+      await tester.pumpAndSettle();
+    }
+    r = await say(tester, 'raise an alert on begur plot 4');
+    r = await say(tester, 'something unrelated');
+    expect(r.speech, startsWith('I heard "something unrelated", which isn\'t an alert type.'));
     await finish(tester);
   });
 
@@ -91,7 +216,8 @@ void main() {
       await tester.pumpAndSettle();
     }
     final r = await say(tester, "let's add a farmer in this");
-    expect(r.speech, startsWith('Tell me the farmer details'));
+    expect(r.speech, startsWith('Opened Add Farmer.'));
+    expect(r.speech, contains("What is the farmer's name?"));
     await finish(tester);
   });
 
@@ -111,7 +237,7 @@ void main() {
     await boot(tester);
     for (final p in ['I need to report a pest problem', 'report disease on mandya paddy 1', 'new alert']) {
       final r = await say(tester, p);
-      expect(r.speech, anyOf(startsWith('Which plot'), contains('Which type')), reason: p);
+      expect(r.speech, anyOf(startsWith('Which plot'), contains('Which alert type')), reason: p);
       await agent.close();
       await tester.pumpAndSettle();
     }
@@ -152,7 +278,7 @@ void main() {
     expect(s.value('mobile'), '9845012345');
     expect(s.value('project'), 'Gopal Farm Broccoli');
     expect(r.speech, contains('Filled'));
-    expect(r.speech, contains('Still left: Formatted Address'));
+    expect(r.speech, contains('What is the address?'));
     expect(r.review!.missing, ['Formatted Address']);
     expect(find.text('Ramesh Gowda'), findsWidgets, reason: 'value shows on the form');
 
@@ -188,7 +314,7 @@ void main() {
     expect(s.value('soilType'), 'Sandy Loam');
     expect(s.value('irrigationType'), 'Bore well');
     expect(s.value('project'), 'Gopal Task Demo');
-    expect(r.speech, contains('Formatted Address'));
+    expect(r.speech, contains('What is the address?'));
     await finish(tester);
   });
 
