@@ -1,3 +1,5 @@
+import '../speech/asr_models.dart';
+
 enum LanguageRegion { bundled, indian, international }
 
 /// A language the assistant can speak. Only English ships inside the APK;
@@ -9,7 +11,6 @@ class LanguageInfo {
     required this.nativeName,
     required this.localeId,
     required this.region,
-    required this.packSizeMb,
     this.script,
   });
 
@@ -19,8 +20,12 @@ class LanguageInfo {
   final String localeId; // speech_to_text / TTS locale
   final LanguageRegion region;
 
-  /// Lexicon + prompts + on-device speech model, as shown in the picker.
-  final double packSizeMb;
+  /// Download size shown in the picker: the on-device speech model where
+  /// one exists, otherwise just the word lists and prompts (< 1 MB).
+  double get packSizeMb => (AsrModels.forLanguage(code)?.sizeMb ?? 0) + 0.1;
+
+  /// Whether an offline (on-device) speech model exists for the language.
+  bool get hasOfflineSpeech => AsrModels.forLanguage(code) != null;
 
   /// Unicode block that identifies the language in a transcript.
   final RegExp? script;
@@ -33,23 +38,23 @@ class Languages {
 
   static final english = LanguageInfo(
       code: 'en', name: 'English', nativeName: 'English', localeId: 'en_IN',
-      region: LanguageRegion.bundled, packSizeMb: 0);
+      region: LanguageRegion.bundled);
 
   static final all = <LanguageInfo>[
     english,
     // Indian - Hindi, Punjabi, Bengali, Gujarati + the four major southern languages
-    LanguageInfo(code: 'hi', name: 'Hindi', nativeName: 'हिन्दी', localeId: 'hi_IN', region: LanguageRegion.indian, packSizeMb: 38, script: RegExp(r'[ऀ-ॿ]')),
-    LanguageInfo(code: 'ta', name: 'Tamil', nativeName: 'தமிழ்', localeId: 'ta_IN', region: LanguageRegion.indian, packSizeMb: 36, script: RegExp(r'[஀-௿]')),
-    LanguageInfo(code: 'te', name: 'Telugu', nativeName: 'తెలుగు', localeId: 'te_IN', region: LanguageRegion.indian, packSizeMb: 36, script: RegExp(r'[ఀ-౿]')),
-    LanguageInfo(code: 'kn', name: 'Kannada', nativeName: 'ಕನ್ನಡ', localeId: 'kn_IN', region: LanguageRegion.indian, packSizeMb: 35, script: RegExp(r'[ಀ-೿]')),
-    LanguageInfo(code: 'ml', name: 'Malayalam', nativeName: 'മലയാളം', localeId: 'ml_IN', region: LanguageRegion.indian, packSizeMb: 37, script: RegExp(r'[ഀ-ൿ]')),
-    LanguageInfo(code: 'pa', name: 'Punjabi', nativeName: 'ਪੰਜਾਬੀ', localeId: 'pa_IN', region: LanguageRegion.indian, packSizeMb: 33, script: RegExp(r'[਀-੿]')),
-    LanguageInfo(code: 'bn', name: 'Bengali', nativeName: 'বাংলা', localeId: 'bn_IN', region: LanguageRegion.indian, packSizeMb: 36, script: RegExp(r'[ঀ-৿]')),
-    LanguageInfo(code: 'gu', name: 'Gujarati', nativeName: 'ગુજરાતી', localeId: 'gu_IN', region: LanguageRegion.indian, packSizeMb: 34, script: RegExp(r'[઀-૿]')),
+    LanguageInfo(code: 'hi', name: 'Hindi', nativeName: 'हिन्दी', localeId: 'hi_IN', region: LanguageRegion.indian, script: RegExp(r'[ऀ-ॿ]')),
+    LanguageInfo(code: 'ta', name: 'Tamil', nativeName: 'தமிழ்', localeId: 'ta_IN', region: LanguageRegion.indian, script: RegExp(r'[஀-௿]')),
+    LanguageInfo(code: 'te', name: 'Telugu', nativeName: 'తెలుగు', localeId: 'te_IN', region: LanguageRegion.indian, script: RegExp(r'[ఀ-౿]')),
+    LanguageInfo(code: 'kn', name: 'Kannada', nativeName: 'ಕನ್ನಡ', localeId: 'kn_IN', region: LanguageRegion.indian, script: RegExp(r'[ಀ-೿]')),
+    LanguageInfo(code: 'ml', name: 'Malayalam', nativeName: 'മലയാളം', localeId: 'ml_IN', region: LanguageRegion.indian, script: RegExp(r'[ഀ-ൿ]')),
+    LanguageInfo(code: 'pa', name: 'Punjabi', nativeName: 'ਪੰਜਾਬੀ', localeId: 'pa_IN', region: LanguageRegion.indian, script: RegExp(r'[਀-੿]')),
+    LanguageInfo(code: 'bn', name: 'Bengali', nativeName: 'বাংলা', localeId: 'bn_IN', region: LanguageRegion.indian, script: RegExp(r'[ঀ-৿]')),
+    LanguageInfo(code: 'gu', name: 'Gujarati', nativeName: 'ગુજરાતી', localeId: 'gu_IN', region: LanguageRegion.indian, script: RegExp(r'[઀-૿]')),
     // International
-    LanguageInfo(code: 'es', name: 'Spanish', nativeName: 'Español', localeId: 'es_ES', region: LanguageRegion.international, packSizeMb: 42),
-    LanguageInfo(code: 'fr', name: 'French', nativeName: 'Français', localeId: 'fr_FR', region: LanguageRegion.international, packSizeMb: 42),
-    LanguageInfo(code: 'de', name: 'German', nativeName: 'Deutsch', localeId: 'de_DE', region: LanguageRegion.international, packSizeMb: 41),
+    LanguageInfo(code: 'es', name: 'Spanish', nativeName: 'Español', localeId: 'es_ES', region: LanguageRegion.international),
+    LanguageInfo(code: 'fr', name: 'French', nativeName: 'Français', localeId: 'fr_FR', region: LanguageRegion.international),
+    LanguageInfo(code: 'de', name: 'German', nativeName: 'Deutsch', localeId: 'de_DE', region: LanguageRegion.international),
   ];
 
   static LanguageInfo byCode(String code) =>

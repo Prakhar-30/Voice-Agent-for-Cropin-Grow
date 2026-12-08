@@ -86,7 +86,7 @@ class _LanguagePickerState extends State<LanguagePicker> {
                       ),
                       onPressed: () => agent.pickLanguage(sel),
                       child: Text(
-                        mgr.isInstalled(sel) ? 'Continue in ${sel.name}' : 'Download ${sel.packSizeMb.toStringAsFixed(0)} MB & continue',
+                        mgr.isInstalled(sel) ? 'Continue in ${sel.name}' : 'Download ${_size(sel)} & continue',
                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
                       ),
                     ),
@@ -97,6 +97,8 @@ class _LanguagePickerState extends State<LanguagePicker> {
     );
   }
 
+  static String _size(LanguageInfo l) => l.packSizeMb < 1 ? '< 1 MB' : '${l.packSizeMb.toStringAsFixed(0)} MB';
+
   Widget _tile(LanguageInfo l, LanguagePackManager mgr) {
     final st = mgr.state(l);
     final trailing = switch (st) {
@@ -104,8 +106,11 @@ class _LanguagePickerState extends State<LanguagePicker> {
       PackState.downloading => SizedBox(
           width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, value: mgr.progress(l), color: GrowColors.green)),
       PackState.failed => const Text('Retry', style: TextStyle(color: GrowColors.voiceDoubtful)),
-      PackState.notInstalled => Text('${l.packSizeMb.toStringAsFixed(0)} MB', style: const TextStyle(color: GrowColors.textHint)),
+      PackState.notInstalled => Text(_size(l), style: const TextStyle(color: GrowColors.textHint)),
     };
+    // English ships in the app; its offline speech model is optional.
+    final englishOffline = l.bundled && l.hasOfflineSpeech && mgr.speechModels != null;
+    final offlineProgress = mgr.offlineProgress(l);
     return RadioListTile<String>(
       key: Key('lang_${l.code}'),
       dense: true,
@@ -113,8 +118,22 @@ class _LanguagePickerState extends State<LanguagePicker> {
       groupValue: _selected?.code,
       onChanged: (_) => setState(() => _selected = l),
       title: Text(l.nativeName, style: const TextStyle(fontSize: 13, color: GrowColors.textPrimary)),
-      subtitle: l.bundled ? null : Text(l.name),
-      secondary: trailing,
+      subtitle: Text(
+        [
+          if (!l.bundled) l.name,
+          if (mgr.hasOfflineSpeech(l)) 'works offline' else if (!l.hasOfflineSpeech) "uses the phone's speech recognition",
+        ].join(' · '),
+        style: const TextStyle(fontSize: 11),
+      ),
+      secondary: !englishOffline || mgr.hasOfflineSpeech(l)
+          ? trailing
+          : offlineProgress != null
+              ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, value: offlineProgress, color: GrowColors.green))
+              : TextButton(
+                  key: const Key('offline_speech_en'),
+                  onPressed: () => mgr.downloadOfflineSpeech(l),
+                  child: Text('Offline speech · ${_size(l)}', style: const TextStyle(fontSize: 11, color: GrowColors.primary)),
+                ),
       controlAffinity: ListTileControlAffinity.leading,
     );
   }

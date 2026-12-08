@@ -36,6 +36,10 @@ dependencies:
   cupertino_icons: ^1.0.8
   speech_to_text: ^7.4.0
   flutter_tts: ^4.2.5
+  sherpa_onnx: ^2.0.3
+  record: ^6.2.1
+  path_provider: ^2.1.5
+  archive: ^4.7.1
 
 dev_dependencies:
   flutter_test:

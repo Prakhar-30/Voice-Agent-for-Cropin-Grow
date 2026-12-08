@@ -89,7 +89,28 @@
   - The maximum turn is 90 s.
   - Fillers are removed before parsing.
 - **Pluggable engine:** `SpeechEngine` is an interface. The device engine uses `speech_to_text` in dictation mode, with contextual phrases (asset, farmer, project and alert-type names, form labels, Hinglish hints).
-- **Planned:** a streaming on-device engine (sherpa-onnx / Vosk, using the pack's `asrModel`). It would remove platform stops entirely and work offline.
+- **On-device engine** (`lib/voice/speech/`): offline, streaming, never stops on its own.
+  - `OnDeviceSpeechEngine` records 16 kHz mono PCM with `record` and feeds it to a sherpa-onnx streaming zipformer (`StreamingDecoder`).
+  - sherpa-onnx's own endpointing is off. Only `TurnEndpointer` decides when a turn ends, so pauses and fillers follow the rules above.
+  - When the turn ends, the decoder pads 2 s of silence so the last word is not clipped.
+  - `HybridSpeechEngine` uses the on-device engine when that language's model is installed, and the phone's recogniser otherwise.
+- **Models** (`AsrModels`, downloaded with the language pack or from the English row of the language picker; `ASR_MODEL_BASE_URL` overrides the mirror):
+
+  | Language | Model | Size |
+  |---|---|---|
+  | English, French, German | Kroko streaming zipformer | 55 MB each |
+  | Spanish | Kroko streaming zipformer | 119 MB |
+  | Bengali | Vosk streaming zipformer | 84 MB |
+  | Hindi, Tamil, Telugu, Kannada, Malayalam, Punjabi, Gujarati | no open streaming model yet: uses the phone's recogniser | – |
+
+  - `AsrModelStore` downloads the `.tar.bz2`, unpacks it in an isolate under the app-support folder, and checks for the four model files.
+  - If the model download fails, the language pack is still installed.
+- **Tested with the real model:** `test/asr/` synthesises speech with an offline TTS, plays it in real time with real pauses, and checks what the listener hears:
+  - "Open the assets page and … (3.5 s) … search for bay gore plot four" arrives as one turn.
+  - A 3 s pause while reading out a mobile number does not split the turn.
+  - A complete sentence followed by silence does end the turn.
+
+  These tests are skipped unless the model folders are provided (see README).
 
 ## 6. Farm intelligence: data needed from the APIs
 
@@ -113,7 +134,7 @@
   - `lib/voice/agent/`: dialogue manager and prompts.
   - `lib/voice/nlu/`: intents, normaliser, dates, fuzzy matching.
   - `lib/voice/form_fill/`: extractor and merger.
-  - `lib/voice/speech/`: engine, continuous listener, endpointer.
+  - `lib/voice/speech/`: engines (platform, on-device, hybrid), model store, continuous listener, endpointer.
   - `lib/voice/language/`: languages, packs, Hinglish.
   - `lib/voice/ui/`: assistant panel, review card, language picker.
 - **Tools:**

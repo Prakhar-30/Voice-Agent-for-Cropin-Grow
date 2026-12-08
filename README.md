@@ -40,6 +40,23 @@ flutter build web -t tool/preview_main.dart --no-web-resources-cdn
 
 Language packs come from `LANG_PACK_BASE_URL` (`--dart-define=LANG_PACK_BASE_URL=https://…`). Without it, the app reads the dev copies in `language_packs/` (simulated download). Remove that `assets:` entry from `pubspec.yaml` for release. To regenerate the packs: `python3 tool/gen_packs.py language_packs`.
 
+Offline speech: with a model installed, recognition runs on the phone (sherpa-onnx), with no network and no recogniser time-outs. Models exist for English, French, German, Spanish and Bengali. The other Indian languages use the phone's recogniser.
+
+Release APK (arm64):
+
+```bash
+flutter build apk --release --target-platform android-arm64
+```
+
+Real-model listening tests (Linux; skipped unless the folders are given):
+
+```bash
+L=~/.pub-cache/hosted/pub.dev/sherpa_onnx_linux-2.0.3/linux/x64
+LD_LIBRARY_PATH=$L SHERPA_ONNX_LIB_DIR=$L \
+ASR_TEST_MODEL_DIR=<sherpa-onnx-streaming-zipformer-en-kroko-2025-08-06> \
+TTS_TEST_MODEL_DIR=<vits-ljs> flutter test test/asr
+```
+
 ## Notes
 
 - Icons are Material outlined stand-ins mapped in one file, `lib/theme/grow_icons.dart`. Swap in Cropin's SVGs there.
