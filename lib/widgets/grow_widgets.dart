@@ -3,25 +3,6 @@ import 'package:flutter/material.dart';
 import '../app/app_state.dart';
 import '../theme/grow_colors.dart';
 import '../theme/grow_icons.dart';
-import '../voice/ui/voice_scope.dart';
-
-/// Mic entry point. Same size/stroke as the QR and bell icons next to it.
-class MicAction extends StatelessWidget {
-  const MicAction({super.key, this.color = Colors.white});
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final agent = VoiceScope.of(context);
-    final active = agent.panelOpen;
-    return IconButton(
-      key: const Key('mic_action'),
-      tooltip: 'Grow assistant',
-      onPressed: () => active ? agent.close() : agent.open(),
-      icon: Icon(active ? GrowIcons.micActive : GrowIcons.mic, color: active ? GrowColors.green : color, size: 22.5),
-    );
-  }
-}
 
 class _Bell extends StatelessWidget {
   const _Bell();
@@ -40,7 +21,7 @@ class _Bell extends StatelessWidget {
       ]);
 }
 
-/// Top bar of the bottom-nav tabs: ☰ [Search ___ |🔍] 🎙 ▣ 🔔
+/// Top bar of the bottom-nav tabs: ☰ [Search ___ |🔍] ▣ 🔔
 class TabSearchBar extends StatelessWidget implements PreferredSizeWidget {
   const TabSearchBar({super.key, required this.hint, required this.controller, required this.onSearch});
   final String hint;
@@ -90,7 +71,6 @@ class TabSearchBar extends StatelessWidget implements PreferredSizeWidget {
         ]),
       ),
       actions: [
-        const MicAction(),
         IconButton(onPressed: () {}, icon: const Icon(GrowIcons.qr, size: 22.5)),
         const _Bell(),
       ],
@@ -98,7 +78,7 @@ class TabSearchBar extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
-/// Title-only top bar used on Home and Reports: ☰  Title  🎙 ▣ 🔔
+/// Title-only top bar used on Home and Reports: ☰  Title  ▣ 🔔
 class TabTitleBar extends StatelessWidget implements PreferredSizeWidget {
   const TabTitleBar({super.key, required this.title});
   final String title;
@@ -110,7 +90,6 @@ class TabTitleBar extends StatelessWidget implements PreferredSizeWidget {
         leading: IconButton(onPressed: () {}, icon: const Icon(GrowIcons.menu, size: 24)),
         title: Text(title),
         actions: [
-          const MicAction(),
           IconButton(onPressed: () {}, icon: const Icon(GrowIcons.qr, size: 22.5)),
           const _Bell(),
         ],
@@ -119,11 +98,10 @@ class TabTitleBar extends StatelessWidget implements PreferredSizeWidget {
 
 /// Pushed-screen bar: ←  Title / subtitle  [actions]
 class GrowAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const GrowAppBar({super.key, required this.title, this.subtitle, this.actions = const [], this.showMic = true});
+  const GrowAppBar({super.key, required this.title, this.subtitle, this.actions = const []});
   final String title;
   final String? subtitle;
   final List<Widget> actions;
-  final bool showMic;
 
   @override
   Size get preferredSize => Size.fromHeight(subtitle == null ? 64 : 72);
@@ -138,7 +116,7 @@ class GrowAppBar extends StatelessWidget implements PreferredSizeWidget {
                 const SizedBox(height: 2),
                 Text(subtitle!, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w400)),
               ]),
-        actions: [if (showMic) const MicAction(), ...actions],
+        actions: actions,
       );
 }
 

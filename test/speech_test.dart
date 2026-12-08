@@ -4,6 +4,17 @@ import 'package:cropin_grow_voice/voice/speech/turn_endpointer.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// Engine whose restart takes as long as Android's (about a second).
+class SlowRestartEngine extends ManualSpeechEngine {
+  int starts = 0;
+  @override
+  Future<void> start({required String localeId, List<String> phrases = const []}) async {
+    starts++;
+    if (starts > 1) await Future<void>.delayed(const Duration(milliseconds: 1500));
+    await super.start(localeId: localeId);
+  }
+}
+
 /// Engine that behaves like Android: it stops by itself and counts restarts.
 class FlakyEngine extends ManualSpeechEngine {
   int starts = 0;
@@ -95,6 +106,46 @@ void main() {
         l.finish();
         async.flushMicrotasks();
         expect(r!.text, 'open assets');
+      });
+    });
+
+    test('words are not doubled when the final arrives after the stop', () {
+      fakeAsync((async) {
+        final engine = FlakyEngine();
+        final l = ContinuousListener(engine);
+        Utterance? result;
+        l.listenTurn(localeId: 'en_IN').then((u) => result = u);
+        async.flushMicrotasks();
+        engine.emitPartial("let's raise an alert");
+        engine.emitStopped('notListening'); // partial is flushed here
+        engine.emitFinal("let's raise an alert", 0.9); // ...and reported again
+        async.elapse(const Duration(seconds: 6));
+        expect(result!.text, "let's raise an alert");
+      });
+    });
+
+    test('the restart gap is not counted as the user going quiet', () {
+      fakeAsync((async) {
+        final engine = SlowRestartEngine();
+        final l = ContinuousListener(engine);
+        Utterance? result;
+        var done = false;
+        l.listenTurn(localeId: 'en_IN').then((u) {
+          result = u;
+          done = true;
+        });
+        async.flushMicrotasks();
+        engine.emitPartial('open begur plot 4');
+        async.elapse(const Duration(milliseconds: 1500)); // short pause
+        engine.emitFinal('open begur plot 4', 0.9);
+        engine.emitStopped('done'); // Android gives up; restart takes 1.5 s
+        async.elapse(const Duration(milliseconds: 1500 + 2900));
+        expect(done, isFalse, reason: 'silence is timed from when the mic is back');
+        engine.emitPartial('and show its alerts');
+        engine.emitFinal('and show its alerts', 0.9);
+        async.elapse(const Duration(seconds: 4));
+        expect(done, isTrue);
+        expect(result!.text, 'open begur plot 4 and show its alerts');
       });
     });
   });

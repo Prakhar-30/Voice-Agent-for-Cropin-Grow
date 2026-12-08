@@ -59,13 +59,62 @@ void main() {
     addTearDown(tester.view.reset);
   }
 
-  testWidgets('mic in the top bar opens the assistant with a short greeting', (tester) async {
+  testWidgets('floating mic opens the assistant already listening', (tester) async {
     await boot(tester);
-    await tester.tap(find.byKey(const Key('mic_action')).first);
+    // Not in the top bar any more.
+    expect(find.byKey(const Key('mic_action')), findsNothing);
+    await tester.tap(find.byKey(const Key('voice_bubble')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('voice_panel')), findsOneWidget);
-    expect(speaker.spoken.first, startsWith('Good afternoon!'));
+    expect(find.byKey(const Key('voice_bubble')), findsNothing);
+    expect(agent.messages.first.text, startsWith('Good afternoon!'));
+    expect(agent.phase, AgentPhase.listening);
+    // The panel's button is a mic (no stop icon) while listening.
+    expect(find.descendant(of: find.byKey(const Key('voice_mic')), matching: find.byIcon(Icons.stop)), findsNothing);
     expect(agent.suggestions, hasLength(3));
+    await finish(tester);
+  });
+
+  testWidgets('natural ways of asking work', (tester) async {
+    await boot(tester);
+    for (final p in [
+      "Okay. Let's add a farmer.",
+      'Hey, can you add a farmer please?',
+      "I'd like to add a farmer",
+      'start adding a farmer',
+    ]) {
+      await say(tester, p);
+      expect(app.route, 'add_farmer', reason: p);
+      app.back();
+      await tester.pumpAndSettle();
+      await agent.close();
+      await tester.pumpAndSettle();
+    }
+    final r = await say(tester, "let's add a farmer in this");
+    expect(r.speech, startsWith('Tell me the farmer details'));
+    await finish(tester);
+  });
+
+  testWidgets("let's raise an alert, then name any plot", (tester) async {
+    await boot(tester);
+    var r = await say(tester, "Let's raise an alert.");
+    expect(r.speech, startsWith('Which plot is the alert for?'));
+    r = await say(tester, 'mandya paddy 1');
+    expect(app.route, 'select_alert_type');
+    expect(r.speech, contains('mandya paddy 1/CA-1'));
+    r = await say(tester, 'NO FA');
+    expect(app.route, 'raise_alert');
+    await finish(tester);
+  });
+
+  testWidgets('pest and disease reports raise an alert', (tester) async {
+    await boot(tester);
+    for (final p in ['I need to report a pest problem', 'report disease on mandya paddy 1', 'new alert']) {
+      final r = await say(tester, p);
+      expect(r.speech, anyOf(startsWith('Which plot'), contains('Which type')), reason: p);
+      await agent.close();
+      await tester.pumpAndSettle();
+    }
     await finish(tester);
   });
 

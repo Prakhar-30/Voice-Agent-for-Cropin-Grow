@@ -22,6 +22,7 @@ class VoicePanelHost extends StatelessWidget {
     final agent = VoiceScope.of(context);
     return Stack(children: [
       child,
+      if (!agent.panelOpen) const _VoiceBubble(),
       if (agent.panelOpen)
         Positioned(
           left: 0,
@@ -32,6 +33,66 @@ class VoicePanelHost extends StatelessWidget {
           ]),
         ),
     ]);
+  }
+}
+
+/// Entry point: a floating mic above the bottom navigation, so no screen's
+/// own layout changes. Tap = open the assistant and start listening. Drag it
+/// up or down (it snaps to the nearer side) if it ever covers something.
+class _VoiceBubble extends StatefulWidget {
+  const _VoiceBubble();
+  @override
+  State<_VoiceBubble> createState() => _VoiceBubbleState();
+}
+
+class _VoiceBubbleState extends State<_VoiceBubble> {
+  static const _size = 52.0;
+  static double? _savedBottom; // kept across screens
+  static bool _savedLeft = false;
+  double? _dragTop;
+
+  @override
+  Widget build(BuildContext context) {
+    final agent = VoiceScope.of(context);
+    final mq = MediaQuery.of(context);
+    // Default: right side, just above the bottom navigation bar / Save button.
+    final bottom = _savedBottom ?? (mq.padding.bottom + 92);
+    final maxBottom = mq.size.height - mq.padding.top - 80 - _size;
+    final b = bottom.clamp(mq.padding.bottom + 8, maxBottom).toDouble();
+    return Positioned(
+      right: _savedLeft ? null : 14,
+      left: _savedLeft ? 14 : null,
+      bottom: _dragTop == null ? b : null,
+      top: _dragTop,
+      child: GestureDetector(
+        onPanUpdate: (d) => setState(() {
+          _dragTop = ((_dragTop ?? (mq.size.height - b - _size)) + d.delta.dy)
+              .clamp(mq.padding.top + 80, mq.size.height - mq.padding.bottom - 8 - _size)
+              .toDouble();
+          if (d.globalPosition.dx < mq.size.width / 2 != _savedLeft) _savedLeft = d.globalPosition.dx < mq.size.width / 2;
+        }),
+        onPanEnd: (_) => setState(() {
+          if (_dragTop != null) _savedBottom = mq.size.height - _dragTop! - _size;
+          _dragTop = null;
+        }),
+        child: Material(
+          key: const Key('voice_bubble'),
+          color: GrowColors.primary,
+          shape: const CircleBorder(),
+          elevation: 6,
+          shadowColor: const Color(0x66000000),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: () => agent.open(),
+            child: Semantics(
+              label: 'Grow assistant: tap and speak',
+              button: true,
+              child: const SizedBox(width: _size, height: _size, child: Icon(GrowIcons.micActive, color: Colors.white, size: 26)),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -233,11 +294,11 @@ class _PanelState extends State<_Panel> {
 
   Widget _controls(VoiceAgent agent) {
     final status = switch (agent.phase) {
-      AgentPhase.listening => agent.livePartial.isEmpty ? 'Listening… take your time' : 'Listening… tap the mic when done',
+      AgentPhase.listening => agent.livePartial.isEmpty ? 'Listening… go ahead, take your time' : 'Listening… tap the mic when you\'re done',
       AgentPhase.thinking => 'Working on it…',
-      AgentPhase.speaking => 'Tap the mic to interrupt',
+      AgentPhase.speaking => 'Speaking… tap the mic to talk',
       AgentPhase.downloading => 'Downloading language pack…',
-      AgentPhase.idle => 'Tap the mic to talk',
+      AgentPhase.idle => 'Tap the mic and speak',
     };
     final listening = agent.phase == AgentPhase.listening;
     final ring = listening ? 76 + 22 * agent.level : 76.0;
@@ -276,14 +337,7 @@ class _PanelState extends State<_Panel> {
                         height: 64,
                         child: agent.phase == AgentPhase.thinking || agent.phase == AgentPhase.downloading
                             ? const Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-                            : Icon(
-                                agent.phase == AgentPhase.speaking
-                                    ? GrowIcons.stop
-                                    : listening
-                                        ? GrowIcons.micActive
-                                        : GrowIcons.mic,
-                                color: Colors.white,
-                                size: 25.5),
+                            : const Icon(GrowIcons.micActive, color: Colors.white, size: 27),
                       ),
                     ),
                   ),

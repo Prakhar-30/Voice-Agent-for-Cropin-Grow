@@ -45,6 +45,7 @@ class ContinuousListener {
   List<String> _phrases = const [];
   int _restarts = 0;
   bool _restarting = false;
+  DateTime _lastSegmentAt = DateTime.fromMillisecondsSinceEpoch(0);
 
   bool get active => _turn != null && !_turn!.isCompleted;
 
@@ -107,8 +108,16 @@ class ContinuousListener {
         _partial.add(transcript);
         _armSilence();
       case FinalResult(:final text, :final confidence):
-        if (text.trim().isNotEmpty) {
-          _segments.add(text.trim());
+        final words = text.trim();
+        // The same words reported twice by the platform (once as the
+        // flushed partial, once as the final) must not be doubled.
+        final repeat = _segments.isNotEmpty &&
+            _current.isEmpty &&
+            _segments.last.toLowerCase() == words.toLowerCase() &&
+            DateTime.now().difference(_lastSegmentAt) < const Duration(milliseconds: 1500);
+        if (words.isNotEmpty && !repeat) {
+          _segments.add(words);
+          _lastSegmentAt = DateTime.now();
           if (confidence > 0) _confidences.add(confidence);
         }
         _current = '';
@@ -126,8 +135,12 @@ class ContinuousListener {
         // Flush a dangling partial as a segment, then restart instantly.
         if (_current.trim().isNotEmpty) {
           _segments.add(_current.trim());
+          _lastSegmentAt = DateTime.now();
           _current = '';
         }
+        // The phone hears nothing while the recogniser restarts, so that
+        // gap must not count as the user's silence.
+        _silence?.cancel();
         _restart();
     }
   }
@@ -138,7 +151,10 @@ class ContinuousListener {
     _restarts++;
     // Small back-off only if the engine keeps failing instantly.
     if (_restarts > 3) await Future<void>.delayed(Duration(milliseconds: 120 * (_restarts - 3).clamp(1, 5)));
-    if (active) await engine.start(localeId: _locale, phrases: _phrases);
+    if (active) {
+      await engine.start(localeId: _locale, phrases: _phrases);
+      if (active) _armSilence();
+    }
     _restarting = false;
   }
 

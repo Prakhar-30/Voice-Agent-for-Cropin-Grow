@@ -121,10 +121,13 @@ class VoiceAgent extends ChangeNotifier {
   String get _locale => languages.active.localeId;
 
   // ============================================================ lifecycle
-  /// Entry point: mic button in the app bar / "Fill by Voice" row.
+  /// Entry point: the floating mic. Opens the panel and starts listening
+  /// at once, so the user can tap and speak. The greeting is shown, not
+  /// spoken (speaking it would talk over the user); every reply after that
+  /// is spoken.
   Future<void> open({String? context}) async {
+    if (panelOpen) return;
     panelOpen = true;
-    notifyListeners();
     HapticFeedback.lightImpact();
     final form = app.activeForm;
     String greeting;
@@ -136,7 +139,11 @@ class VoiceAgent extends ChangeNotifier {
     } else {
       greeting = form != null ? _p.t('form_intro', {'form': form.schema.title}) : _p.t('greeting_return');
     }
-    await _say(AgentReply(greeting, suggestions: Prompts.examplesFor(app.route)));
+    messages.add(ChatMessage(MessageFrom.agent, greeting));
+    suggestions = Prompts.examplesFor(app.route);
+    choices = [];
+    notifyListeners();
+    if (!showKeyboard) unawaited(_listen());
   }
 
   Future<void> close() async {
@@ -615,8 +622,16 @@ class VoiceAgent extends ChangeNotifier {
   Future<AgentReply> _raiseAlert(String? typeQuery, String? assetQuery, String text) async {
     final asset = _resolveAsset(assetQuery, text);
     if (asset == null) {
-      return _choose('Which plot is the alert for?', _assetChoices(app.repo.assets.take(4).toList(),
-          (a) => _raiseAlert(typeQuery, a.name, '')));
+      final reply = _choose('Which plot is the alert for? Say its name, or pick one below.',
+          _assetChoices(app.repo.assets.take(4).toList(), (a) => _raiseAlert(typeQuery, a.name, '')));
+      // Any plot can be named, not only the four shown.
+      _freeform = (t) {
+        if (RegExp(r'^(the |number |option )*(first|second|third|fourth|last|one|two|three|four|\d)\b').hasMatch(t.trim().toLowerCase())) return null;
+        final hits = _rankAssets(t.replaceAll(RegExp(r'^(it.?s |for |on |the |plot |asset )+'), ''));
+        if (hits.isEmpty || hits.first.value < 0.75) return null;
+        return _raiseAlert(typeQuery, hits.first.key.name, '');
+      };
+      return reply;
     }
     AlertType? type;
     if (typeQuery != null && typeQuery.trim().isNotEmpty) {

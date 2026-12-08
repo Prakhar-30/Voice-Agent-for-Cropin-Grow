@@ -36,11 +36,7 @@ class IntentParser {
   };
 
   Intent parse(String raw, {ParseContext ctx = const ParseContext()}) {
-    final t = TextNormalizer.normalize(TurnEndpointer.stripFillers(raw))
-        .replaceAll(RegExp(r'^(hey|hi|hello|ok|okay)?\s*(grow|assistant|grow assistant)\b\s*'), '')
-        .replaceAll(RegExp(r'^(please|can you|could you|would you|i want to|i want you to|i would like to|i need to|let.?s|kindly)\s+'), '')
-        .replaceAll(RegExp(r'\s+please$'), '')
-        .trim();
+    final t = _clean(TextNormalizer.normalize(TurnEndpointer.stripFillers(raw)));
     if (t.isEmpty) return const Intent(IntentType.unknown);
 
     // ----- replies to a pending question come first
@@ -100,9 +96,10 @@ class IntentParser {
     final addAsset = RegExp(r'^(add|create|register|new)( a| an| the)?( new)? (asset|plot|field|farm)\b(.*)$').firstMatch(t);
     if (addAsset != null) return Intent(IntentType.addAsset, {'rest': addAsset.group(5)!.trim()});
 
-    final raise = RegExp(r'^(raise|create|report|log|add|file)( an| a| the)?( new)? (alert|issue|problem|pest alert|disease alert)\b(.*)$').firstMatch(t);
+    final raise = RegExp(r'^(?:raise|create|report|log|add|file|new|make)(?: an| a| the| one)?(?: new)? (?:alert|issue|problem|pest alert|disease alert|pest problem|pest attack|disease problem|disease|pest|infestation|pest issue|disease issue)s?\b(.*)$').firstMatch(t) ??
+        RegExp(r'^(?:new alert|alert)$()').firstMatch(t);
     if (raise != null) {
-      final rest = raise.group(5)!.trim();
+      final rest = raise.group(1)!.trim();
       final m = RegExp(r'^(?:of type |type |called |for type )?(.*?)(?:\s*(?:for|on|in) (?:the )?(?:asset |plot )?(.+))?$').firstMatch(rest);
       return Intent(IntentType.raiseAlert, {
         if ((m?.group(1) ?? '').isNotEmpty) 'alertType': m!.group(1)!,
@@ -165,6 +162,31 @@ class IntentParser {
     final rep = _report(t);
     if (rep != null) return rep;
     return Intent(IntentType.unknown, {'text': t});
+  }
+
+  static final _lead = RegExp(
+      r'^(hey|hi|hello|ok|okay|so|alright|all right|well|now|then|and|also|right|um|uh|'
+      r'grow assistant|grow|assistant|please|kindly|just|quickly|'
+      r'can you|could you|would you|will you|can we|could we|shall we|can i|could i|may i|'
+      r'i want to|i wanna|i want you to|i would like to|i.?d like to|i need to|i have to|i must|we need to|we want to|'
+      r'let.?s|let us|lets|help me|go ahead and|try to|i am going to|i.?m going to|gonna|(?:start|begin|go)(?= \w+ing\b))\b[\s,.!?]*');
+
+  /// Drops lead-ins and politeness so "Okay. Let's add a farmer, please"
+  /// reads as "add a farmer"; turns "adding" into "add".
+  static String _clean(String input) {
+    var t = input.toLowerCase().replaceAll(RegExp(r'[.!?]+$'), '').trim();
+    for (var i = 0; i < 6; i++) {
+      final next = t.replaceFirst(_lead, '').trim();
+      if (next == t || next.isEmpty) break;
+      t = next;
+    }
+    t = t
+        .replaceAllMapped(RegExp(r'^(add|creat|rais|report|fill|register|open|search)(?:ing)\b'),
+            (m) => const {'creat': 'create', 'rais': 'raise'}[m[1]] ?? m[1]!)
+        .replaceAll(RegExp(r'[\s,]+(please|for me|now|right now|here|in this|in here|in it|on this|thanks|thank you)$'), '')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    return t;
   }
 
   bool _isScreen(String s) => _screen(s) != null;

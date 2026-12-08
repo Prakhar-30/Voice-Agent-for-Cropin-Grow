@@ -14,8 +14,8 @@ class Prompts {
 
   static const english = <String, String>{
     'greeting_first':
-        "Hi, I'm your Grow assistant. I can find farmers and plots, fill forms for you, raise alerts and answer questions about your farms.",
-    'greeting_return': 'How can I help?',
+        "Hi, I'm your Grow assistant. I can find farmers and plots, fill forms for you, raise alerts and answer questions about your farms. Go ahead, I'm listening.",
+    'greeting_return': "How can I help? I'm listening.",
     'listening': 'Listening…',
     'thinking': 'Working on it…',
     'not_understood': "Sorry, I didn't catch that.",

@@ -13,9 +13,9 @@
 ///  * voice energy above threshold resets the clock (handled by caller)
 class TurnEndpointer {
   TurnEndpointer({
-    this.baseSilence = const Duration(milliseconds: 2200),
-    this.hesitationSilence = const Duration(milliseconds: 4500),
-    this.incompleteSilence = const Duration(milliseconds: 4000),
+    this.baseSilence = const Duration(milliseconds: 3000),
+    this.hesitationSilence = const Duration(milliseconds: 5000),
+    this.incompleteSilence = const Duration(milliseconds: 5000),
     this.leadingSilence = const Duration(seconds: 8),
     this.maxTurn = const Duration(seconds: 90),
   });
