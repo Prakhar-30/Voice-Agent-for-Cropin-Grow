@@ -333,7 +333,7 @@ class _PanelState extends State<_Panel> {
                       key: const Key('voice_mic'),
                       onPointerDown: (_) => agent.holdStart(),
                       onPointerUp: (_) => agent.holdEnd(),
-                      onPointerCancel: (_) => agent.holdEnd(),
+                      onPointerCancel: (_) => agent.holdCancelled(),
                       child: SizedBox(
                         width: 64,
                         height: 64,
@@ -352,7 +352,9 @@ class _PanelState extends State<_Panel> {
             icon: const Icon(Icons.help_outline, color: GrowColors.primary, size: 22.5),
           ),
         ]),
-        Text(status, style: const TextStyle(color: GrowColors.textSecondary, fontSize: 10)),
+        Text(agent.micNote ?? status,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: agent.micNote != null ? GrowColors.primary : GrowColors.textSecondary, fontSize: 10)),
       ]),
     );
   }

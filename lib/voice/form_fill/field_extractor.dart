@@ -100,7 +100,21 @@ class FieldExtractor {
   };
 
   ExtractionResult extract(String utterance, FormSchema schema) {
-    final text = TextNormalizer.normalize(TurnEndpointer.stripFillers(utterance));
+    var text = TextNormalizer.normalize(TurnEndpointer.stripFillers(utterance));
+    // "his age is 40", "aged 40", "40 years old" -> Date Of Birth (doubtful).
+    FieldUpdate? fromAge;
+    if (schema.fields.any((f) => f.key == 'dob' && f.voiceFillable)) {
+      final m = RegExp(r'\b(?:(?:(?:his|her|their|the|farmer.?s?)\s+)?age\s*(?:is|of|=|:)?\s*(\d{1,3})(?:\s*(?:years?|yrs?))?(?:\s*old)?|aged\s+(\d{1,3})(?:\s*(?:years?|yrs?))?|(\d{1,3})\s*(?:years?|yrs?)\s*old)\b', caseSensitive: false)
+          .firstMatch(text);
+      if (m != null) {
+        final age = int.parse(m.group(1) ?? m.group(2) ?? m.group(3)!);
+        if (age >= 5 && age <= 110) {
+          final year = (_now ?? DateTime.now()).year - age;
+          fromAge = FieldUpdate(key: 'dob', value: '01/01/$year', confidence: 0.6, heardAs: m.group(0)!, note: 'worked out from age $age');
+          text = (text.substring(0, m.start) + text.substring(m.end)).replaceAll(RegExp(r'\s+'), ' ').trim();
+        }
+      }
+    }
     final isCorrection = _correctionCues.any((c) => ' $text '.contains(' $c'));
     final fields = schema.fields.where((f) => f.voiceFillable).toList();
     final labels = _findLabels(text, fields);
@@ -149,6 +163,7 @@ class FieldExtractor {
 
     // De-duplicate within one utterance: the last mention wins.
     final byKey = <String, FieldUpdate>{};
+    if (fromAge != null) byKey['dob'] = fromAge;
     for (final u in updates) {
       byKey[u.key] = u;
     }

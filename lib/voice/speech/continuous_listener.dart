@@ -53,6 +53,10 @@ class ContinuousListener {
 
   bool get active => _turn != null && !_turn!.isCompleted;
 
+  /// Why the last turn ended (for diagnostics): released, silence,
+  /// max-turn, cancelled, or the engine's own stop reason.
+  String lastEndReason = '';
+
   String get transcript => [..._segments, if (_current.isNotEmpty) _current].join(' ').trim();
 
   /// Listens until the user finishes a turn. Returns null when cancelled or
@@ -66,6 +70,7 @@ class ContinuousListener {
     await cancel();
     _hold = hold;
     _releasing = false;
+    lastEndReason = '';
     _locale = localeId;
     _phrases = phrases;
     _segments.clear();
@@ -74,7 +79,10 @@ class ContinuousListener {
     _restarts = 0;
     _turn = Completer<Utterance?>();
     _sub = engine.events.listen(_onEvent);
-    _max = Timer(endpointer.maxTurn, finish);
+    _max = Timer(endpointer.maxTurn, () {
+      lastEndReason = 'max-turn';
+      finish();
+    });
     _armSilence();
     final turn = _turn!;
     await engine.start(localeId: _locale, phrases: _phrases);
@@ -92,6 +100,7 @@ class ContinuousListener {
     }
     if (!active || _releasing) return;
     _releasing = true;
+    lastEndReason = 'released';
     _silence?.cancel();
     final t = _turn!;
     await engine.stop();
@@ -111,7 +120,10 @@ class ContinuousListener {
   }
 
   Future<void> cancel() async {
-    if (active) _complete(null);
+    if (active) {
+      lastEndReason = 'cancelled';
+      _complete(null);
+    }
     await engine.cancel();
   }
 
@@ -128,7 +140,10 @@ class ContinuousListener {
   void _armSilence() {
     _silence?.cancel();
     if (_hold) return; // push-to-talk: only releasing the mic ends the turn
-    _silence = Timer(endpointer.silenceAllowance(transcript), finish);
+    _silence = Timer(endpointer.silenceAllowance(transcript), () {
+      lastEndReason = 'silence';
+      finish();
+    });
   }
 
   void _onEvent(SpeechEvent e) {
@@ -163,8 +178,9 @@ class ContinuousListener {
         _level.add(level);
         // Someone is still talking even if no words are decoded yet.
         if (level >= voiceThreshold) _armSilence();
-      case EngineStopped(:final permanent):
+      case EngineStopped(:final permanent, :final reason):
         if (permanent) {
+          lastEndReason = 'engine: $reason';
           finish();
           return;
         }

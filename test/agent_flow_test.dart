@@ -106,6 +106,41 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('round 3: phone recogniser stops mid-sentence while the mic is held; nothing is lost', (tester) async {
+    await boot(tester);
+    final engine = ManualSpeechEngine();
+    agent = VoiceAgent(
+      app: app,
+      engine: engine,
+      speaker: speaker,
+      languages: LanguagePackManager(downloader: FileDownloader()),
+      clock: () => DateTime(2026, 12, 8, 14, 10),
+    );
+    await tester.pumpWidget(CropinGrowApp(app: app, agent: agent));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('voice_bubble')));
+    await tester.pumpAndSettle();
+
+    final hold = await tester.startGesture(tester.getCenter(find.byKey(const Key('voice_mic'))));
+    await tester.pump(const Duration(milliseconds: 50));
+    engine.emitFinal("let's add in farmer his name is Prakash Srivastav");
+    engine.emitStopped('done'); // Android ends its session on a pause
+    await tester.pump(const Duration(seconds: 2));
+    expect(agent.phase, AgentPhase.listening, reason: 'still held, so keep recording');
+    engine.emitFinal('his mobile number is 6306711604 his age is 40');
+    await tester.pump(const Duration(milliseconds: 300));
+    await hold.up();
+    await tester.pump(const Duration(milliseconds: 1300));
+    await tester.pumpAndSettle();
+    expect(agent.messages.where((m) => m.from == MessageFrom.user).last.text,
+        "let's add in farmer his name is Prakash Srivastav his mobile number is 6306711604 his age is 40");
+    final s = app.activeForm!;
+    expect(s.value('farmerName'), 'Prakash Srivastav');
+    expect(s.value('mobile'), '6306711604');
+    expect(s.value('dob'), '01/01/1986');
+    await finish(tester);
+  });
+
   testWidgets('tasks: today, all, scheduled and unscheduled on a plot', (tester) async {
     await boot(tester);
     var r = await say(tester, 'list out all the task that I have to do today');
@@ -230,6 +265,45 @@ void main() {
     expect(r.speech, contains('mandya paddy 1/CA-1'));
     r = await say(tester, 'NO FA');
     expect(app.route, 'raise_alert');
+    await finish(tester);
+  });
+
+  testWidgets('round 3: misheard raise with a CA suffix, misheard add', (tester) async {
+    await boot(tester);
+    var r = await say(tester, 'race an alert for Begur plot 4 CA 1');
+    expect(app.route, 'select_alert_type', reason: r.speech);
+    expect(r.speech, contains('begur plot 4/CA-1'));
+    await agent.close();
+    await tester.pumpAndSettle();
+    for (final p in ['rays an alert for begur plot 3', 'rise an alert', 'raised an alert on begur plot 4/ca-1']) {
+      r = await say(tester, p);
+      expect(r.speech, anyOf(startsWith('Which plot'), contains('Which alert type')), reason: '$p -> ${r.speech}');
+      await agent.close();
+      await tester.pumpAndSettle();
+    }
+    r = await say(tester, 'at a farmer');
+    expect(find.byType(AddFarmerScreen), findsOneWidget, reason: r.speech);
+    await agent.close();
+    await tester.pumpAndSettle();
+    app.popToShell();
+    await tester.pumpAndSettle();
+    r = await say(tester, 'add an acid');
+    expect(app.route, contains('asset'), reason: r.speech);
+    await finish(tester);
+  });
+
+  testWidgets('round 3: one long farmer sentence with name, mobile and age', (tester) async {
+    await boot(tester);
+    final r = await say(tester,
+        "let's add in farmer. His name is Prakash Srivastav. His mobile number is 6306711604. His age is 40");
+    expect(find.byType(AddFarmerScreen), findsOneWidget, reason: r.speech);
+    final s = app.activeForm!;
+    expect(s.value('farmerName'), 'Prakash Srivastav', reason: r.speech);
+    expect(s.value('mobile'), '6306711604');
+    expect(s.value('dob'), '01/01/1986');
+    expect(s['dob'].status, FieldStatus.doubtful);
+    final r2 = await say(tester, 'his age is 40');
+    expect(r2.speech, isNot(contains('Sorry')));
     await finish(tester);
   });
 

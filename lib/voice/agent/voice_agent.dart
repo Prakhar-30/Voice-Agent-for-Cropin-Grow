@@ -78,7 +78,7 @@ class VoiceAgent extends ChangeNotifier {
   })  : listener = ContinuousListener(engine),
         _clock = clock ?? DateTime.now {
     listener.partials.listen((p) {
-      livePartial = p;
+      livePartial = '$_heldText $p'.trim();
       notifyListeners();
     });
     listener.levels.listen((l) {
@@ -154,6 +154,7 @@ class VoiceAgent extends ChangeNotifier {
 
   Future<void> close() async {
     panelOpen = false;
+    _holding = false;
     showLanguagePicker = false;
     choices = [];
     _clearPending();
@@ -167,11 +168,22 @@ class VoiceAgent extends ChangeNotifier {
   /// True for a moment after a press too short to record anything.
   bool holdHint = false;
   bool _holding = false;
+  bool _latched = false;
   DateTime? _holdStartedAt;
 
   /// Push-to-talk: the mic records while it is held down.
   Future<void> holdStart() async {
+    if (phase == AgentPhase.listening && _latched) {
+      // Recording carried on after the phone interrupted the touch: this
+      // tap sends it.
+      _latched = false;
+      _holding = false;
+      HapticFeedback.lightImpact();
+      await listener.release();
+      return;
+    }
     if (!panelOpen || phase == AgentPhase.thinking || phase == AgentPhase.downloading || phase == AgentPhase.listening) return;
+    _latched = false;
     holdHint = false;
     _holding = true;
     _holdStartedAt = DateTime.now();
@@ -187,7 +199,20 @@ class VoiceAgent extends ChangeNotifier {
   }
 
   /// Released: process exactly what was said while holding.
+  /// The phone cancelled the touch (system gesture, overlay…) although the
+  /// user may still be holding: keep recording, a tap on the mic sends.
+  void holdCancelled() {
+    if (phase != AgentPhase.listening) {
+      _holding = false;
+      return;
+    }
+    _latched = true;
+    micNote = 'Still listening. Tap the mic when you\'re done.';
+    notifyListeners();
+  }
+
   Future<void> holdEnd() async {
+    if (_latched) return; // the send tap is handled on press
     _holding = false;
     if (phase != AgentPhase.listening) return;
     final held = DateTime.now().difference(_holdStartedAt ?? DateTime.now());
@@ -204,6 +229,7 @@ class VoiceAgent extends ChangeNotifier {
   }
 
   void toggleKeyboard() {
+    _holding = false;
     showKeyboard = !showKeyboard;
     if (showKeyboard) listener.cancel();
     notifyListeners();
@@ -216,21 +242,52 @@ class VoiceAgent extends ChangeNotifier {
     await handle(text, 1);
   }
 
+  /// Text already captured in this hold, when the recogniser stopped on
+  /// its own while the finger was still down.
+  String _heldText = '';
+
   Future<void> _listen() async {
     if (!panelOpen) return;
     phase = AgentPhase.listening;
     livePartial = '';
+    _heldText = '';
     notifyListeners();
-    final u = await listener.listenTurn(localeId: _locale, phrases: _vocabulary(), hold: true);
-    if (!panelOpen) return;
-    if (u == null) {
+    final confidences = <double>[];
+    var interruptions = 0;
+    while (true) {
+      final u = await listener.listenTurn(localeId: _locale, phrases: _vocabulary(), hold: true);
+      if (!panelOpen) return;
+      if (u != null) {
+        _heldText = '$_heldText ${u.text}'.trim();
+        if (u.confidence > 0) confidences.add(u.confidence);
+      }
+      // Only letting go of the mic ends the turn. Anything else that stops
+      // the recogniser while the finger is down just restarts it.
+      if (!_holding || listener.lastEndReason == 'cancelled' || interruptions >= 20) break;
+      interruptions++;
+      debugPrint('Mic stopped while held (${listener.lastEndReason}); restarting');
+      if (interruptions == 1 && listener.lastEndReason.startsWith('engine')) {
+        micNote = 'The phone\'s recogniser stopped (${listener.lastEndReason.substring(8)}). Still listening, keep holding.';
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      if (!_holding || !panelOpen) break;
+    }
+    final text = _heldText;
+    _heldText = '';
+    micNote = null;
+    _latched = false;
+    if (text.isEmpty) {
       phase = AgentPhase.idle;
       livePartial = '';
       notifyListeners();
       return;
     }
-    await handle(u.text, u.confidence);
+    final conf = confidences.isEmpty ? -1.0 : confidences.reduce((a, b) => a + b) / confidences.length;
+    await handle(text, conf);
   }
+
+  /// Shown under the mic when something unexpected happens while holding.
+  String? micNote;
 
   /// Domain words to bias the recogniser: plots, farmers, projects,
   /// alert types and the labels of the form on screen.
@@ -1356,6 +1413,7 @@ class VoiceAgent extends ChangeNotifier {
 
   // ============================================================ entities
   List<MapEntry<Asset, double>> _rankAssets(String q) {
+    q = _dropCa(q);
     final r = app.repo.assets.map((a) {
       final s = [Fuzzy.score(q, a.name), Fuzzy.score(q, a.caName), Fuzzy.score(q, a.cropVariety) * 0.85]
           .reduce((x, y) => x > y ? x : y);
@@ -1369,7 +1427,15 @@ class VoiceAgent extends ChangeNotifier {
 
   /// Asset named in the slot, mentioned anywhere in the sentence, or the
   /// plot currently on screen ("this plot").
+  /// "begur plot 4 CA 1", "begur plot 4/ca-1", "begur plot four c a one" -> "begur plot 4".
+  static String _dropCa(String q) => q
+      .replaceAll(RegExp(r'\s*/?\s*\b(c\s*\.?\s*a|see a|c a|ca|sea)\s*-?\s*(\d+|one)\b', caseSensitive: false), '')
+      .replaceAll(RegExp(r'[?.!,]+$'), '')
+      .trim();
+
   Asset? _resolveAsset(String? q, String text) {
+    q = q == null ? null : _dropCa(q);
+    text = _dropCa(text);
     if (q != null && !RegExp(r'^(this|the|current|my)( plot| asset| field)?$').hasMatch(q.trim())) {
       final hits = _rankAssets(q);
       if (hits.isNotEmpty && hits.first.value >= 0.75) return hits.first.key;

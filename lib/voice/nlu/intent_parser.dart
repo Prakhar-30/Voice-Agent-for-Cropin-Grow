@@ -108,6 +108,11 @@ class IntentParser {
         if ((m?.group(2) ?? '').isNotEmpty) 'asset': m!.group(2)!,
       });
     }
+    // Keyword match for the main flows, tolerant of mishearings
+    // ("race an alert for begur plot 4 CA 1", "let's add in farmer ...").
+    final kw = _keywordFlow(t, onForm: ctx.formActive);
+    if (kw != null) return kw;
+
     if (ctx.route == 'select_alert_type') {
       final sel = RegExp(r'^(select|choose|pick|use)?\s*(the )?(.+?)( alert)?( type)?$').firstMatch(t);
       if (sel != null) return Intent(IntentType.selectAlertType, {'name': sel.group(3)!});
@@ -194,6 +199,60 @@ class IntentParser {
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
     return t;
+  }
+
+  static const _raiseVerbs = r'raise|raised|raising|race|races|raced|raze|rays|ray|rise|rice|praise|phrase|reyes|create|report|log|file|new|make|put|send|give';
+  static const _alertWords = r'alerts?|alart|allert|elert|olert|alarm|a lert';
+  static const _strongAdd = r'add|adding|added|create|creating|register|registering|enroll|enrol|enrolling|onboard|new|make';
+  static const _weakAdd = r'ad|at|and|had|odd|aid|ed|edit';
+  static const _farmerWords = r'farmers?|formers?|farmar|farmor|framers?|famers?|kisan|kissan';
+  static const _assetWords = r'assets?|acid|assit|asit|a set|plots?|fields?|farm|farmland|land parcel';
+  static final _queryStart = RegExp(
+      r'^(any|show|list|how|what|whats|which|who|where|when|check|see|view|open|display|find|search|look|is there|are there|tell me|give me|get|fetch|count|number of)\b');
+
+  /// The main flows found by their keywords anywhere in the sentence.
+  Intent? _keywordFlow(String t, {required bool onForm}) {
+    if (_queryStart.hasMatch(t)) return null;
+    final words = t.split(' ');
+    int at(RegExp re) {
+      for (var i = 0; i < words.length; i++) {
+        if (re.hasMatch(words.skip(i).take(2).join(' '))) return i;
+      }
+      return -1;
+    }
+
+    // The verb must come shortly before the object word ("raise an alert",
+    // "add in a new farmer"); weak, look-alike verbs only at the start.
+    bool verbBefore(int objectAt, String strong, [String? weak]) {
+      for (var i = objectAt - 1; i >= 0 && i >= objectAt - 4; i--) {
+        final w = words[i];
+        if (RegExp('^($strong)\$').hasMatch(w)) return !onForm || i <= 1;
+        // "at a farmer", "add in new farmer" - but not "weather at begur plot 4".
+        if (weak != null && i == 0 && RegExp('^($weak)\$').hasMatch(w) &&
+            words.sublist(1, objectAt).every((x) => const {'a', 'an', 'the', 'new', 'in', 'one', 'another', 'uh', 'um'}.contains(x))) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    String after(int i) => words.skip(i + 1).join(' ').trim();
+
+    final alertAt = at(RegExp('^($_alertWords)\\b'));
+    if (alertAt >= 0 && verbBefore(alertAt, _raiseVerbs)) {
+      final rest = after(alertAt).replaceFirst(RegExp(r'^(alert\s+)'), '');
+      final plot = RegExp(r'^(?:.*?\b)?(?:for|on|in|at|of)\s+(?:the\s+)?(?:plot\s+|asset\s+|field\s+)?(.+)$').firstMatch(rest)?.group(1);
+      return Intent(IntentType.raiseAlert, {if (plot != null && plot.isNotEmpty) 'asset': plot});
+    }
+    final farmerAt = at(RegExp('^($_farmerWords)\\b'));
+    if (farmerAt >= 0 && verbBefore(farmerAt, _strongAdd, _weakAdd)) {
+      return Intent(IntentType.addFarmer, {'rest': after(farmerAt)});
+    }
+    final assetAt = at(RegExp('^($_assetWords)\\b'));
+    if (assetAt >= 0 && verbBefore(assetAt, _strongAdd, _weakAdd)) {
+      return Intent(IntentType.addAsset, {'rest': after(assetAt)});
+    }
+    return null;
   }
 
   Intent? _taskQuery(String t) {
