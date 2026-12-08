@@ -1,0 +1,101 @@
+import 'package:cropin_grow_voice/voice/speech/continuous_listener.dart';
+import 'package:cropin_grow_voice/voice/speech/speech_engine.dart';
+import 'package:cropin_grow_voice/voice/speech/turn_endpointer.dart';
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// Engine that behaves like Android: it stops by itself and counts restarts.
+class FlakyEngine extends ManualSpeechEngine {
+  int starts = 0;
+  @override
+  Future<void> start({required String localeId, List<String> phrases = const []}) async {
+    starts++;
+    await super.start(localeId: localeId);
+  }
+}
+
+void main() {
+  group('TurnEndpointer', () {
+    final e = TurnEndpointer();
+    test('waits longer after hesitations and dangling words', () {
+      expect(e.silenceAllowance(''), e.leadingSilence);
+      expect(e.silenceAllowance('farmer name ramesh'), e.baseSilence);
+      expect(e.silenceAllowance('farmer name ramesh umm'), e.hesitationSilence);
+      expect(e.silenceAllowance('farmer name ramesh ahh'), e.hesitationSilence);
+      expect(e.silenceAllowance('his mobile number is'), e.incompleteSilence);
+      expect(e.silenceAllowance('village begur and'), e.incompleteSilence);
+    });
+    test('strips fillers but keeps real words', () {
+      expect(TurnEndpointer.stripFillers('umm farmer name uh ramesh ahh gowda'), 'farmer name ramesh gowda');
+      expect(TurnEndpointer.stripFillers('area 2 sq m'), 'area 2 sq m');
+      expect(TurnEndpointer.stripFillers('hmm... farmer'), 'farmer');
+    });
+  });
+
+  group('ContinuousListener', () {
+    test('stitches several engine sessions into one turn and survives pauses', () {
+      fakeAsync((async) {
+        final engine = FlakyEngine();
+        final l = ContinuousListener(engine);
+        Utterance? result;
+        var done = false;
+        l.listenTurn(localeId: 'en_IN').then((u) {
+          result = u;
+          done = true;
+        });
+        async.flushMicrotasks();
+
+        engine.emitPartial('farmer name ramesh');
+        engine.emitFinal('farmer name ramesh', 0.9);
+        engine.emitStopped('error_speech_timeout'); // Android gives up after ~1 s
+        async.elapse(const Duration(milliseconds: 1500));
+        expect(done, isFalse, reason: 'must not end the turn on a platform timeout');
+
+        engine.emitPartial('umm');
+        async.elapse(const Duration(milliseconds: 3500)); // long thinking pause after a filler
+        expect(done, isFalse, reason: 'hesitation gets extra patience');
+
+        engine.emitFinal('umm mobile number is', 0.8);
+        engine.emitStopped('done');
+        async.elapse(const Duration(milliseconds: 3000)); // dangling "is"
+        expect(done, isFalse);
+
+        engine.emitFinal('nine eight four five zero one two three four five', 0.7);
+        engine.emitLevel(0.6); // still talking
+        async.elapse(const Duration(milliseconds: 1500));
+        expect(done, isFalse);
+        async.elapse(const Duration(milliseconds: 2500));
+        expect(done, isTrue);
+
+        expect(result!.text, 'farmer name ramesh mobile number is nine eight four five zero one two three four five');
+        expect(result!.confidence, closeTo(0.8, 0.01));
+        expect(engine.starts, greaterThanOrEqualTo(3));
+      });
+    });
+
+    test('nothing said ends quietly after the leading silence', () {
+      fakeAsync((async) {
+        final l = ContinuousListener(FlakyEngine());
+        Utterance? r = const Utterance('x', 1);
+        l.listenTurn(localeId: 'en_IN').then((u) => r = u);
+        async.elapse(const Duration(seconds: 9));
+        expect(r, isNull);
+      });
+    });
+
+    test('tap to finish', () {
+      fakeAsync((async) {
+        final engine = FlakyEngine();
+        final l = ContinuousListener(engine);
+        Utterance? r;
+        l.listenTurn(localeId: 'en_IN').then((u) => r = u);
+        async.flushMicrotasks();
+        engine.emitPartial('open assets');
+        async.flushMicrotasks();
+        l.finish();
+        async.flushMicrotasks();
+        expect(r!.text, 'open assets');
+      });
+    });
+  });
+}

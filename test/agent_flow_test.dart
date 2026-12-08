@@ -1,0 +1,252 @@
+import 'dart:io';
+
+import 'package:cropin_grow_voice/app.dart';
+import 'package:cropin_grow_voice/app/app_state.dart';
+import 'package:cropin_grow_voice/data/models.dart';
+import 'package:cropin_grow_voice/forms/form_session.dart';
+import 'package:cropin_grow_voice/screens/add_farmer_screen.dart';
+import 'package:cropin_grow_voice/screens/asset_details_screen.dart';
+import 'package:cropin_grow_voice/screens/raise_alert_screen.dart';
+import 'package:cropin_grow_voice/voice/agent/voice_agent.dart';
+import 'package:cropin_grow_voice/voice/language/language_pack_manager.dart';
+import 'package:cropin_grow_voice/voice/language/languages.dart';
+import 'package:cropin_grow_voice/voice/speech/speech_engine.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class FileDownloader implements PackDownloader {
+  @override
+  Future<String> download(LanguageInfo lang, void Function(double) onProgress) async {
+    onProgress(1);
+    return File('language_packs/${lang.code}.json').readAsStringSync();
+  }
+}
+
+void main() {
+  late AppState app;
+  late VoiceAgent agent;
+  late SilentSpeaker speaker;
+
+  Future<void> boot(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2316);
+    tester.view.devicePixelRatio = 2.75;
+    app = AppState();
+    speaker = SilentSpeaker();
+    agent = VoiceAgent(
+      app: app,
+      engine: ManualSpeechEngine(),
+      speaker: speaker,
+      languages: LanguagePackManager(downloader: FileDownloader()),
+      clock: () => DateTime(2026, 12, 8, 14, 10),
+    );
+    await tester.pumpWidget(CropinGrowApp(app: app, agent: agent));
+    await tester.pumpAndSettle();
+  }
+
+  Future<AgentReply> say(WidgetTester tester, String text, {double confidence = 0.92}) async {
+    final f = agent.handle(text, confidence);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    final r = await f;
+    await tester.pumpAndSettle();
+    return r;
+  }
+
+  Future<void> finish(WidgetTester tester) async {
+    await agent.close();
+    await tester.pumpAndSettle();
+    addTearDown(tester.view.reset);
+  }
+
+  testWidgets('mic in the top bar opens the assistant with a short greeting', (tester) async {
+    await boot(tester);
+    await tester.tap(find.byKey(const Key('mic_action')).first);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('voice_panel')), findsOneWidget);
+    expect(speaker.spoken.first, startsWith('Good afternoon!'));
+    expect(agent.suggestions, hasLength(3));
+    await finish(tester);
+  });
+
+  testWidgets('open assets and search, then open the plot', (tester) async {
+    await boot(tester);
+    final r = await say(tester, 'open the assets page and search for begur plot 4');
+    expect(app.tab, 2);
+    expect(app.assetQuery, 'begur plot 4');
+    expect(r.speech, contains('Shall I open it?'));
+    await say(tester, 'yes');
+    expect(find.byType(AssetDetailsScreen), findsOneWidget);
+    expect(find.text('begur plot 4/CA-1'), findsWidgets);
+    await finish(tester);
+  });
+
+  testWidgets('ambiguous name gives numbered choices', (tester) async {
+    await boot(tester);
+    final r = await say(tester, 'open begur plot');
+    expect(r.choices, isNotNull);
+    expect(r.choices!.length, greaterThanOrEqualTo(2));
+    await say(tester, 'the second one');
+    expect(find.byType(AssetDetailsScreen), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('add farmer by voice: filled, doubtful, left, repeat, submit', (tester) async {
+    await boot(tester);
+    await say(tester, 'add a new farmer');
+    expect(find.byType(AddFarmerScreen), findsOneWidget);
+    final s = app.activeForm!;
+
+    var r = await say(tester,
+        'farmer name ramesh gowda umm mobile number nine eight four five zero one two three four five project gopal farm broccoli');
+    expect(s.value('farmerName'), 'Ramesh Gowda');
+    expect(s.value('mobile'), '9845012345');
+    expect(s.value('project'), 'Gopal Farm Broccoli');
+    expect(r.speech, contains('Filled'));
+    expect(r.speech, contains('Still left: Formatted Address'));
+    expect(r.review!.missing, ['Formatted Address']);
+    expect(find.text('Ramesh Gowda'), findsWidgets, reason: 'value shows on the form');
+
+    r = await say(tester, 'village begur', confidence: 0.4);
+    expect(s['village'].status, FieldStatus.doubtful);
+    expect(r.speech, contains('Please check Village'));
+
+    r = await say(tester, 'name ramesh gowda');
+    expect(r.speech, contains('I already have Farmer Name'));
+
+    r = await say(tester, 'submit');
+    expect(r.speech, contains("can't submit yet"));
+
+    await say(tester, 'use my current location');
+    s.confirm('village');
+    r = await say(tester, "what's left");
+    expect(r.speech, contains('All required details are filled'));
+
+    r = await say(tester, 'submit');
+    expect(r.speech, contains('Shall I submit?'));
+    await say(tester, 'yes');
+    expect(app.repo.farmers.first.name, 'Ramesh Gowda');
+    expect(find.byType(AddFarmerScreen), findsNothing);
+    await finish(tester);
+  });
+
+  testWidgets('add asset with details in the same breath', (tester) async {
+    await boot(tester);
+    final r = await say(tester, 'add a new plot owned by gopal kumar 10 acres sandy loam bore well project gopal task demo');
+    final s = app.activeForm!;
+    expect(s.value('belongsTo'), 'Gopal Kumar');
+    expect(s.value('declaredArea'), '10');
+    expect(s.value('soilType'), 'Sandy Loam');
+    expect(s.value('irrigationType'), 'Bore well');
+    expect(s.value('project'), 'Gopal Task Demo');
+    expect(r.speech, contains('Formatted Address'));
+    await finish(tester);
+  });
+
+  testWidgets('raise alert end to end', (tester) async {
+    await boot(tester);
+    var r = await say(tester, 'raise alert test alert new on begur plot 4');
+    expect(find.byType(RaiseAlertScreen), findsOneWidget);
+    expect(r.speech, contains('Advice: test'));
+    r = await say(tester, 'affected area 2 acres harvest loss 10 percent comment leaves turning yellow');
+    final s = app.activeForm!;
+    expect(s.value('affectedArea'), '2');
+    expect(s.value('harvestLoss'), '10');
+    expect(s.value('comments'), 'Leaves turning yellow');
+    expect(r.speech, contains('Photos have to be taken on screen'));
+    s.markAttached('photos');
+    r = await say(tester, 'save');
+    expect(r.speech, contains('Shall I submit?'));
+    await say(tester, 'yes');
+    final plot = app.repo.assets.firstWhere((a) => a.name == 'begur plot 4');
+    expect(plot.alerts.single.harvestLoss, 10);
+    await finish(tester);
+  });
+
+  testWidgets('raise alert without a type lists the types', (tester) async {
+    await boot(tester);
+    app.openAsset(app.repo.assets.first);
+    await tester.pumpAndSettle();
+    final r = await say(tester, 'raise an alert');
+    expect(r.choices!.map((c) => c.label), ['NO FA', 'brocli_alert', 'Test Alert new']);
+    await say(tester, 'NO FA');
+    expect(find.byType(RaiseAlertScreen), findsOneWidget);
+    expect(find.text('NO FA (Disease)'), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('questions: counts, intelligence, owner, alerts, sowing date', (tester) async {
+    await boot(tester);
+    expect((await say(tester, 'how many farmers do I have')).speech, 'You have 52 farmers.');
+    expect((await say(tester, "what's the crop health of begur plot 4")).speech, contains('no data available'));
+    expect((await say(tester, 'weather at begur plot 4')).speech, contains('29.7 degrees'));
+    expect((await say(tester, 'who owns asset 1')).speech, 'asset 1/CA-1 is owned by farmer 1.');
+    expect((await say(tester, 'any alerts on begur plot 4')).speech, contains('pest and disease free'));
+    await say(tester, 'no');
+    final r = await say(tester, 'what is the sowing date of begur plot 4');
+    expect(r.speech, contains('not entered yet'));
+    await say(tester, 'yes');
+    await say(tester, '5 december');
+    expect(app.repo.assets.first.sowingDate, DateTime(2026, 12, 5));
+    await finish(tester);
+  });
+
+  testWidgets('sort, filter and clear', (tester) async {
+    await boot(tester);
+    await say(tester, 'sort by area max to min');
+    expect(app.sort, AssetSort.areaMaxMin);
+    expect(app.visibleAssets.first.name, 'asset 1');
+    final r = await say(tester, 'show only durum wheat');
+    expect(r.speech, 'Showing 1 asset for Durum wheat.');
+    await say(tester, 'clear filters');
+    expect(app.varietyFilter, isEmpty);
+    await finish(tester);
+  });
+
+  testWidgets('fill task: select, next, no common task path', (tester) async {
+    await boot(tester);
+    var r = await say(tester, 'fill task for begur plot 3 and cropin plot 1');
+    expect(app.taskSelection, {'begur plot 3/CA-1', 'Cropin plot-1/CA-1'});
+    r = await say(tester, 'next');
+    expect(r.choices!.map((c) => c.label), containsAll(['mobile test epa', 'Fertilizer application']));
+    await say(tester, 'cancel');
+    await boot(tester);
+    await say(tester, 'fill task for asset 1 and 10to20');
+    r = await say(tester, 'next');
+    expect(r.speech, contains('No common tasks found'));
+    expect(find.text('No Common Task'), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('reports: open a bulletin folder', (tester) async {
+    await boot(tester);
+    final r = await say(tester, 'open boletin meteorologico');
+    expect(app.tab, 4);
+    expect(app.bulletinPath, ['Boletín meteorológico']);
+    expect(r.speech, startsWith('Opened Boletín meteorológico'));
+    await finish(tester);
+  });
+
+  testWidgets('unknown language -> offer pack -> download -> continue in Hindi', (tester) async {
+    await boot(tester);
+    var r = await say(tester, 'किसान जोड़ो');
+    expect(agent.showLanguagePicker, isTrue);
+    expect(agent.suggestedLanguage!.code, 'hi');
+    expect(r.speech, contains('Download the Hindi pack'));
+    r = await say(tester, 'haan');
+    expect(agent.languages.active.code, 'hi');
+    expect(r.speech, contains('हिन्दी तैयार है'));
+    await say(tester, 'किसान जोड़ो');
+    expect(find.byType(AddFarmerScreen), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('not understood twice with poor audio offers another language', (tester) async {
+    await boot(tester);
+    var r = await say(tester, 'blorp fizz', confidence: 0.3);
+    expect(r.speech, startsWith("Sorry, I didn't catch that."));
+    r = await say(tester, 'wibble wobble', confidence: 0.3);
+    expect(agent.showLanguagePicker, isTrue);
+    await finish(tester);
+  });
+}

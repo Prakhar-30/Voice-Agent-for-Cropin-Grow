@@ -1,0 +1,287 @@
+import 'intent.dart';
+import '../speech/turn_endpointer.dart';
+import 'text_normalizer.dart';
+
+/// What the parser knows about where the user is.
+class ParseContext {
+  const ParseContext({
+    this.route = 'home',
+    this.formActive = false,
+    this.awaitingYesNo = false,
+    this.awaitingChoice = false,
+  });
+  final String route;
+  final bool formActive;
+  final bool awaitingYesNo;
+  final bool awaitingChoice;
+}
+
+/// Offline, rule-based intent recogniser. Runs on-device with zero latency
+/// and no data cost; an LLM engine can be plugged in behind the same
+/// [Intent] contract for open-ended questions (see docs/ARCHITECTURE.md).
+class IntentParser {
+  static final _yes = RegExp(r'^(yes|yeah|yep|yup|ya|haan|han|ha|sure|ok|okay|correct|right|confirm|confirmed|go ahead|do it|please do|that is right|thats right|absolutely|of course)\b');
+  static final _no = RegExp(r'^(no|nope|nah|nahi|not now|don.?t|do not|wrong|negative)\b');
+
+  static const _screenWords = {
+    'home': ['home', 'home page', 'dashboard', 'main page'],
+    'farmers': ['farmers', 'farmer list', 'farmers page', 'farmers list', 'farmer page'],
+    'assets': ['assets', 'asset list', 'assets page', 'plots', 'plot list', 'asset page', 'fields'],
+    'tasks': ['tasks', 'task list', 'tasks page', 'task page'],
+    'reports': ['reports', 'reports page', 'report page', 'bulletins', 'regional bulletins'],
+    'alerts': ['alerts', 'alert page', 'alerts page', 'alert history'],
+    'filters': ['filters', 'filter', 'asset filter'],
+    'sort': ['sort', 'sort options', 'sorting'],
+    'weather_tab': ['weather and climate', 'weather & climate', 'climate'],
+  };
+
+  Intent parse(String raw, {ParseContext ctx = const ParseContext()}) {
+    final t = TextNormalizer.normalize(TurnEndpointer.stripFillers(raw))
+        .replaceAll(RegExp(r'^(hey|hi|hello|ok|okay)?\s*(grow|assistant|grow assistant)\b\s*'), '')
+        .replaceAll(RegExp(r'^(please|can you|could you|would you|i want to|i want you to|i would like to|i need to|let.?s|kindly)\s+'), '')
+        .replaceAll(RegExp(r'\s+please$'), '')
+        .trim();
+    if (t.isEmpty) return const Intent(IntentType.unknown);
+
+    // ----- replies to a pending question come first
+    if (ctx.awaitingYesNo) {
+      if (_yes.hasMatch(t)) return const Intent(IntentType.yes);
+      if (_no.hasMatch(t)) return const Intent(IntentType.no);
+    }
+    if (ctx.awaitingChoice) {
+      final c = _choice(t);
+      if (c != null) return Intent(IntentType.openEntity, {'choice': c});
+    }
+
+    if (RegExp(r'^(stop|cancel|never ?mind|forget it|exit|close|quit|that.?s all|thank you|thanks)\b').hasMatch(t)) {
+      return const Intent(IntentType.stop);
+    }
+    if (RegExp(r'^(go )?back$|^go to previous|^previous screen').hasMatch(t)) {
+      return const Intent(IntentType.back);
+    }
+    if (RegExp(r'\b(help|what can you do|how do i use|what can i say|commands)\b').hasMatch(t)) {
+      return const Intent(IntentType.help);
+    }
+    if (RegExp(r'\b(change|switch|select|download)\b.*\blanguage\b|\blanguage (pack|settings)\b|^(speak|talk) in\b').hasMatch(t)) {
+      return const Intent(IntentType.changeLanguage);
+    }
+    if (RegExp(r'^(hi|hello|hey|namaste|good (morning|afternoon|evening))$').hasMatch(t)) {
+      return const Intent(IntentType.greeting);
+    }
+
+    // ----- form control (only meaningful on a form)
+    if (ctx.formActive) {
+      if (RegExp(r"\b(what.?s|what is|what are|anything|which (fields|ones)|how many fields)\b.*\b(left|remaining|pending|missing|empty|required)\b|^(what.?s )?(left|remaining|pending)\??$").hasMatch(t)) {
+        return const Intent(IntentType.whatsLeft);
+      }
+      if (RegExp(r'\b(read (it )?back|read (out|all)|what have you filled|repeat (the )?(details|everything)|review)\b').hasMatch(t)) {
+        return const Intent(IntentType.readBack);
+      }
+      if (RegExp(r'^(submit|save|done|finish|complete|that.?s it|send)\b(?!.*\bdraft\b)').hasMatch(t) ||
+          RegExp(r'\b(submit|save) (the |this )?(form|farmer|asset|alert|details)\b').hasMatch(t)) {
+        return const Intent(IntentType.submit);
+      }
+      if (RegExp(r'\b(save|keep) (as |it as |a )?draft\b').hasMatch(t)) {
+        return const Intent(IntentType.saveDraft);
+      }
+      final clear = RegExp(r'^(clear|remove|delete|erase|empty|reset) (the )?(.+?)( field)?$').firstMatch(t);
+      if (clear != null) return Intent(IntentType.clearField, {'field': clear.group(3)!});
+      if (RegExp(r'\b(use|take|fetch|get|pick) (my |the )?(current |present |gps )?location\b|\bcurrent location\b').hasMatch(t)) {
+        return const Intent(IntentType.useCurrentLocation);
+      }
+      if (RegExp(r'^(take|add|capture|click) (a )?(photo|photos|picture|pictures|image|images)\b').hasMatch(t)) {
+        return const Intent(IntentType.takePhotos);
+      }
+    }
+
+    // ----- creation flows (may carry inline details)
+    final addFarmer = RegExp(r'^(add|create|register|new|enroll|onboard)( a| the)?( new)? farmer\b(.*)$').firstMatch(t);
+    if (addFarmer != null) return Intent(IntentType.addFarmer, {'rest': addFarmer.group(4)!.trim()});
+    final addAsset = RegExp(r'^(add|create|register|new)( a| an| the)?( new)? (asset|plot|field|farm)\b(.*)$').firstMatch(t);
+    if (addAsset != null) return Intent(IntentType.addAsset, {'rest': addAsset.group(5)!.trim()});
+
+    final raise = RegExp(r'^(raise|create|report|log|add|file)( an| a| the)?( new)? (alert|issue|problem|pest alert|disease alert)\b(.*)$').firstMatch(t);
+    if (raise != null) {
+      final rest = raise.group(5)!.trim();
+      final m = RegExp(r'^(?:of type |type |called |for type )?(.*?)(?:\s*(?:for|on|in) (?:the )?(?:asset |plot )?(.+))?$').firstMatch(rest);
+      return Intent(IntentType.raiseAlert, {
+        if ((m?.group(1) ?? '').isNotEmpty) 'alertType': m!.group(1)!,
+        if ((m?.group(2) ?? '').isNotEmpty) 'asset': m!.group(2)!,
+      });
+    }
+    if (ctx.route == 'select_alert_type') {
+      final sel = RegExp(r'^(select|choose|pick|use)?\s*(the )?(.+?)( alert)?( type)?$').firstMatch(t);
+      if (sel != null) return Intent(IntentType.selectAlertType, {'name': sel.group(3)!});
+    }
+
+    if (RegExp(r'^(fill|do|complete|start|bulk fill)( a| the)? (task|tasks)\b').hasMatch(t)) {
+      final m = RegExp(r'\b(?:for|on) (.+)$').firstMatch(t);
+      return Intent(IntentType.fillTask, {if (m != null) 'assets': m.group(1)!});
+    }
+    if (ctx.route == 'fill_task') {
+      if (RegExp(r'^(select|choose) all\b').hasMatch(t)) return const Intent(IntentType.selectAll);
+      if (RegExp(r'^(next|continue|proceed|go ahead)\b').hasMatch(t)) return const Intent(IntentType.next);
+      if (RegExp(r'^modify( selection)?|^change selection').hasMatch(t)) return const Intent(IntentType.modifySelection);
+      final sel = RegExp(r'^(select|choose|pick|tick|check|add)\s+(.+)$').firstMatch(t);
+      if (sel != null) return Intent(IntentType.selectAssets, {'names': sel.group(2)!});
+    }
+
+    // ----- sorting / filtering
+    final sort = _sort(t);
+    if (sort != null) return Intent(IntentType.sort, {'sort': sort});
+    if (RegExp(r'^(clear|remove|reset) (all )?(the )?filters?\b').hasMatch(t)) {
+      return const Intent(IntentType.clearFilters);
+    }
+    final filter = RegExp(r'^(filter|show only|only show|show me only|filter by|filter for)\s+(?:by )?(?:crop |variety |crop variety )?(.+?)( assets| plots)?$').firstMatch(t);
+    if (filter != null && !_isScreen(filter.group(2)!)) {
+      return Intent(IntentType.filter, {'value': filter.group(2)!});
+    }
+
+    // ----- questions
+    final q = _question(t);
+    if (q != null) return q;
+
+    // ----- search ("open assets and search begur plot 4", "find farmer gopal")
+    final search = _search(t);
+    if (search != null) return search;
+
+    // ----- navigation
+    final nav = RegExp(r'^(open|go to|goto|show|take me to|navigate to|switch to|launch|view|display)( the| my| all)?\s+(.+?)( page| screen| tab| section)?$').firstMatch(t);
+    if (nav != null) {
+      final target = nav.group(3)!.trim();
+      final screen = _screen(target);
+      if (screen != null) {
+        if (screen == 'weather_tab') return const Intent(IntentType.openReport, {'tab': 'weather'});
+        return Intent(IntentType.navigate, {'screen': screen});
+      }
+      final rep = _report(target);
+      if (rep != null) return rep;
+      return Intent(IntentType.openEntity, {'query': target});
+    }
+    final bare = _screen(t);
+    if (bare != null) return Intent(IntentType.navigate, {'screen': bare});
+
+    if (ctx.formActive) return Intent(IntentType.formFill, {'text': raw});
+    final rep = _report(t);
+    if (rep != null) return rep;
+    return Intent(IntentType.unknown, {'text': t});
+  }
+
+  bool _isScreen(String s) => _screen(s) != null;
+
+  String? _screen(String target) {
+    final s = target.replaceAll(RegExp(r'^(the|my|all) '), '').trim();
+    for (final e in _screenWords.entries) {
+      if (e.value.contains(s)) return e.key;
+    }
+    if (s == 'add farmer' || s == 'add farmer page' || s == 'farmer form') return 'add_farmer';
+    if (s == 'add asset' || s == 'add plot' || s == 'asset form') return 'add_asset';
+    if (s == 'fill task' || s == 'fill tasks') return 'fill_task';
+    if (s == 'notifications') return 'notifications';
+    return null;
+  }
+
+  String? _choice(String t) {
+    const ord = {
+      'first': '1', 'second': '2', 'third': '3', 'fourth': '4', 'fifth': '5', 'last': 'last',
+      '1st': '1', '2nd': '2', '3rd': '3', '4th': '4', '5th': '5', 'one': '1',
+    };
+    // "the second one", "second 1" (normaliser turns one into 1), "number 2", "option 3"
+    final c = t.replaceAll(RegExp(r'^(the |number |option |no\.? )+'), '').replaceAll(RegExp(r' (one|1)$'), '').trim();
+    if (ord.containsKey(c)) return ord[c];
+    final m = RegExp(r'^(\d)$').firstMatch(c);
+    return m?.group(1);
+  }
+
+  String? _sort(String t) {
+    if (!RegExp(r'\b(sort|order|arrange)\b').hasMatch(t)) return null;
+    if (RegExp(r'\b(z to a|descending name|reverse alphabetical)\b').hasMatch(t)) return 'nameZa';
+    if (RegExp(r'\b(name|a to z|alphabetical|alphabetically)\b').hasMatch(t)) return 'nameAz';
+    if (RegExp(r'\b(area|size)\b').hasMatch(t)) {
+      return RegExp(r'\b(max to min|largest|biggest|high to low|descending|decreasing)\b').hasMatch(t) ? 'areaMaxMin' : 'areaMinMax';
+    }
+    if (RegExp(r'\b(oldest|old to new|oldest first)\b').hasMatch(t) &&
+        !RegExp(r'newest (to|-) oldest|newest first').hasMatch(t)) {
+      return 'oldest';
+    }
+    if (RegExp(r'\b(newest|latest|recent|date|creation)\b').hasMatch(t)) return 'newest';
+    return 'open';
+  }
+
+  Intent? _search(String t) {
+    final m = RegExp(r'^(?:(?:open|go to|show)( the)? (assets?|plots?|farmers?)( page| list)?( and| then)? )?(?:search|find|look for|look up|locate|search for)( for)?( the)?\s*(asset|plot|farmer|assets|farmers|plots)?\s+(.+?)(?: in (assets|farmers|plots))?$').firstMatch(t);
+    if (m == null) return null;
+    final scopeWord = m.group(2) ?? m.group(7) ?? m.group(9) ?? '';
+    final scope = scopeWord.startsWith('farmer') ? 'farmers' : scopeWord.isEmpty ? '' : 'assets';
+    var query = m.group(8)!.trim();
+    query = query.replaceAll(RegExp(r'^(for|the|asset|plot|farmer)\s+'), '');
+    return Intent(IntentType.search, {'scope': scope, 'query': query});
+  }
+
+  Intent? _report(String t) {
+    if (RegExp(r'\b(bulletin|boletin|boletín|presas|alertas|reportes|pdf|xlsx|file|document|monitoreo)\b').hasMatch(t)) {
+      final name = t.replaceAll(RegExp(r'^(open|show|view|read)( the)?\s+'), '');
+      return Intent(IntentType.openReport, {'name': name});
+    }
+    return null;
+  }
+
+  Intent? _question(String t) {
+    final isQ = RegExp(r'^(what|whats|what.?s|how|how many|how much|which|who|when|where|is|are|does|do|any|tell me|give me|show me|list|get|check|fetch)\b').hasMatch(t);
+    final subject = RegExp(r'\b(?:of|for|on|in|at|about)\s+(?:the\s+)?(?:asset\s+|plot\s+|farmer\s+)?(.+?)\??$').firstMatch(t)?.group(1);
+
+    // Farm intelligence (works with or without a question word).
+    for (final e in {
+      'cropHealth': r'\b(crop health|plant health|health of|ndvi|crop condition|how healthy|crop status)\b',
+      'yield': r'\b(yield|growth|harvest estimate|production estimate|crop stage)\b',
+      'advisory': r'\b(advisory|advice|recommendation|what should i do)\b',
+      'weather': r'\b(weather|temperature|rain|rainfall|forecast|humidity|climate)\b',
+    }.entries) {
+      if (RegExp(e.value).hasMatch(t) && !RegExp(r'\balerts?\b').hasMatch(t)) {
+        return Intent(IntentType.intelligenceQuery, {'kind': e.key, if (subject != null) 'asset': subject});
+      }
+    }
+    if (RegExp(r'\b(alerts?|pests?|disease|diseases|infestation)\b').hasMatch(t) && (isQ || t.startsWith('alerts'))) {
+      return Intent(IntentType.alertsQuery, {if (subject != null) 'asset': subject});
+    }
+    if (!isQ) return null;
+
+    final count = RegExp(r'^how many (farmers|assets|plots|tasks|alerts|projects)').firstMatch(t);
+    if (count != null) {
+      return Intent(IntentType.countQuery, {'entity': count.group(1)!, if (subject != null) 'subject': subject});
+    }
+    if (RegExp(r'\b(pending|due|open|my) tasks?\b|\btasks? (for|on|of)\b|\bwhat tasks\b').hasMatch(t)) {
+      return Intent(IntentType.tasksQuery, {if (subject != null) 'asset': subject});
+    }
+    final field = {
+      'owner': r'\b(who owns|owner|owned by|belongs to|whose)\b',
+      'soil': r'\bsoil\b',
+      'irrigation': r'\birrigation\b',
+      'sowing': r'\b(sowing|sown|planting date|sowing date)\b',
+      'area': r'\b(area|size|acre|acres|how big)\b',
+      'crop': r'\b(crop variety|variety|which crop|what crop|crop)\b',
+      'location': r'\b(where is|location|address|located)\b',
+    };
+    for (final e in field.entries) {
+      if (RegExp(e.value).hasMatch(t)) {
+        var s = subject;
+        if (e.key == 'owner') {
+          s ??= RegExp(r'(?:who owns|whose is)\s+(?:the\s+)?(?:asset\s+|plot\s+)?(.+?)\??$').firstMatch(t)?.group(1);
+        }
+        if (e.key == 'location' && s == null) {
+          s = RegExp(r'^where is\s+(?:the\s+)?(?:asset\s+|plot\s+)?(.+?)\??$').firstMatch(t)?.group(1);
+        }
+        return Intent(IntentType.assetFieldQuery, {'field': e.key, if (s != null) 'asset': s});
+      }
+    }
+    final farmer = RegExp(r'\b(?:farmer|mobile number of|phone number of|contact of|details of)\s+(.+?)\??$').firstMatch(t);
+    if (farmer != null && RegExp(r'\b(details|mobile|phone|contact|farmer)\b').hasMatch(t)) {
+      return Intent(IntentType.farmerQuery, {'name': farmer.group(1)!});
+    }
+    if (RegExp(r'^(list|show me|give me) (all )?(the )?(farmers|assets|plots)').hasMatch(t)) {
+      final e = RegExp(r'(farmers|assets|plots)').firstMatch(t)!.group(1)!;
+      return Intent(IntentType.countQuery, {'entity': e, 'list': 'true'});
+    }
+    return null;
+  }
+}
