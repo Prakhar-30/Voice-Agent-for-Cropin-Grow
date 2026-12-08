@@ -205,7 +205,7 @@ class AppState extends ChangeNotifier {
 
   FormSession openAddFarmer() {
     final s = FormSession(catalog.farmer,
-        initial: {'farmerCode': 'FC-${DateTime.now().millisecondsSinceEpoch}', 'isd': '+91'});
+        initial: {'farmerCode': 'FC-${DateTime.now().millisecondsSinceEpoch}'});
     _tab = 1;
     popToShell();
     _nav.push(MaterialPageRoute(builder: (_) => AddFarmerScreen(session: s)));
