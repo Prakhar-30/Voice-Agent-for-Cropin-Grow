@@ -33,7 +33,7 @@ class GrowTheme {
         systemOverlayStyle: overlay,
         titleTextStyle: TextStyle(
             fontFamily: 'Roboto',
-            fontSize: 22,
+            fontSize: 16.5,
             fontWeight: FontWeight.w500,
             color: Colors.white),
       ),
@@ -50,8 +50,8 @@ class GrowTheme {
       inputDecorationTheme: InputDecorationTheme(
         isDense: true,
         contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        hintStyle: const TextStyle(color: GrowColors.textHint, fontSize: 15),
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 18),
+        hintStyle: const TextStyle(color: GrowColors.textHint, fontSize: 13),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(6),
           borderSide: const BorderSide(color: GrowColors.inputBorder),
@@ -65,10 +65,15 @@ class GrowTheme {
           borderSide: const BorderSide(color: GrowColors.primary, width: 1.4),
         ),
       ),
-      textTheme: base.textTheme.apply(
-        bodyColor: GrowColors.textPrimary,
-        displayColor: GrowColors.textPrimary,
-      ),
+      // Grow's text runs smaller than Material defaults (inputs read ~13sp).
+      textTheme: base.textTheme
+          .copyWith(
+            bodyLarge: const TextStyle(fontSize: 14),
+            bodyMedium: const TextStyle(fontSize: 13),
+            titleMedium: const TextStyle(fontSize: 14),
+            labelLarge: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          )
+          .apply(bodyColor: GrowColors.textPrimary, displayColor: GrowColors.textPrimary),
     );
   }
 }

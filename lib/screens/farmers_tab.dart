@@ -34,7 +34,7 @@ class _FarmersTabState extends State<FarmersTab> {
                 padding: const EdgeInsets.symmetric(horizontal: 18),
               ),
               onPressed: () => _showAddSheet(context, app),
-              child: const Text('Add Farmer', style: TextStyle(fontSize: 18, color: Colors.white)),
+              child: const Text('Add Farmer', style: TextStyle(fontSize: 13.5, color: Colors.white)),
             ),
           ),
           const SizedBox(width: 8),
@@ -48,16 +48,16 @@ class _FarmersTabState extends State<FarmersTab> {
                             style: _compact,
                             onPressed: () {},
                             icon: const Icon(GrowIcons.sort, color: GrowColors.primary),
-                            label: const Text('Sort', style: TextStyle(fontSize: 17, color: GrowColors.primary))),
+                            label: const Text('Sort', style: TextStyle(fontSize: 13, color: GrowColors.primary))),
                         TextButton.icon(
                             style: _compact,
                             onPressed: () {},
                             icon: const Icon(GrowIcons.filter, color: GrowColors.primary),
-                            label: const Text('Filter', style: TextStyle(fontSize: 17, color: GrowColors.primary))),
+                            label: const Text('Filter', style: TextStyle(fontSize: 13, color: GrowColors.primary))),
                       ])))),
         ]),
         const SizedBox(height: 14),
-        Text('Farmers (${farmers.length})', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
+        Text('Farmers (${farmers.length})', style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600)),
         const SizedBox(height: 10),
         for (final f in farmers.take(40)) _FarmerCard(f),
       ]),
@@ -73,8 +73,8 @@ class _FarmersTabState extends State<FarmersTab> {
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 12, 12, 8),
             child: Row(children: [
-              const Expanded(child: Text('Add Farmer', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w500))),
-              IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(GrowIcons.close, size: 30)),
+              const Expanded(child: Text('Add Farmer', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500))),
+              IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(GrowIcons.close, size: 24)),
             ]),
           ),
           const Divider(height: 1),
@@ -99,9 +99,9 @@ class _FarmersTabState extends State<FarmersTab> {
             decoration: BoxDecoration(border: Border.all(color: GrowColors.inputBorder), borderRadius: BorderRadius.circular(16)),
             child: Column(children: [
               Row(children: [
-                Icon(icon, size: 30, color: GrowColors.primary),
+                Icon(icon, size: 24, color: GrowColors.primary),
                 const SizedBox(width: 12),
-                Expanded(child: Text(title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: GrowColors.primary))),
+                Expanded(child: Text(title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: GrowColors.primary))),
                 const Icon(GrowIcons.chevronRight, color: GrowColors.primary),
               ]),
               const SizedBox(height: 12),
@@ -134,21 +134,21 @@ class _FarmerCard extends StatelessWidget {
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(border: Border.all(color: GrowColors.inputBorder), borderRadius: BorderRadius.circular(6)),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(
+          // Plain person glyph, as in the production list.
+          const SizedBox(
             width: 52,
             height: 52,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFFF0F2F3), border: Border.all(color: GrowColors.inputBorder)),
-            child: const Icon(GrowIcons.farmers, color: GrowColors.textSecondary, size: 30),
+            child: Icon(GrowIcons.farmers, color: GrowColors.textSecondary, size: 28),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${f.name} (${f.code})', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: GrowColors.textPrimary)),
+              Text('${f.name} (${f.code})', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: GrowColors.textPrimary)),
               const SizedBox(height: 4),
-              Text(f.address, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: GrowColors.textSecondary, fontSize: 15)),
+              Text(f.address, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: GrowColors.textSecondary, fontSize: 11.5)),
               const SizedBox(height: 2),
               Text('Assets (${f.assets}) | Projects (${f.projects}) | Forms (${f.forms})',
-                  style: const TextStyle(color: GrowColors.textSecondary, fontSize: 15)),
+                  style: const TextStyle(color: GrowColors.textSecondary, fontSize: 11.5)),
             ]),
           ),
         ]),

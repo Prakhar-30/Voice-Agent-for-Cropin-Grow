@@ -12,13 +12,13 @@ class FillReviewCard extends StatelessWidget {
   Widget _row(IconData icon, Color color, String label, String? value, {String? note}) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(icon, size: 18, color: color),
+          Icon(icon, size: 14.5, color: color),
           const SizedBox(width: 8),
           Expanded(
             child: Text.rich(TextSpan(children: [
-              TextSpan(text: label, style: const TextStyle(color: GrowColors.textSecondary, fontSize: 13)),
-              if (value != null) TextSpan(text: '  $value', style: const TextStyle(color: GrowColors.textPrimary, fontSize: 14, fontWeight: FontWeight.w500)),
-              if (note != null) TextSpan(text: '\n$note', style: const TextStyle(color: GrowColors.voiceDoubtful, fontSize: 12)),
+              TextSpan(text: label, style: const TextStyle(color: GrowColors.textSecondary, fontSize: 10)),
+              if (value != null) TextSpan(text: '  $value', style: const TextStyle(color: GrowColors.textPrimary, fontSize: 10.5, fontWeight: FontWeight.w500)),
+              if (note != null) TextSpan(text: '\n$note', style: const TextStyle(color: GrowColors.voiceDoubtful, fontSize: 9)),
             ])),
           ),
         ]),
@@ -26,7 +26,7 @@ class FillReviewCard extends StatelessWidget {
 
   Widget _header(String t, int n) => Padding(
         padding: const EdgeInsets.only(top: 8, bottom: 2),
-        child: Text('$t ($n)', style: const TextStyle(fontSize: 12, letterSpacing: 0.8, fontWeight: FontWeight.w700, color: GrowColors.sectionTitle)),
+        child: Text('$t ($n)', style: const TextStyle(fontSize: 9, letterSpacing: 0.8, fontWeight: FontWeight.w700, color: GrowColors.sectionTitle)),
       );
 
   @override

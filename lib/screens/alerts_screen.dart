@@ -35,8 +35,8 @@ class _AlertsScreenState extends State<AlertsScreen> {
     AppScope.of(context);
     final a = widget.asset;
     final raise = SizedBox(
-      width: 300,
-      height: 62,
+      width: 235,
+      height: 56,
       child: ElevatedButton(
         key: const Key('raise_alert_button'),
         style: ElevatedButton.styleFrom(
@@ -45,7 +45,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
           elevation: 0,
         ),
         onPressed: () => _app.openSelectAlertType(a),
-        child: const Text('Raise alert', style: TextStyle(fontSize: 22, color: Colors.white)),
+        child: const Text('Raise alert', style: TextStyle(fontSize: 16.5, color: Colors.white)),
       ),
     );
     return Scaffold(
@@ -55,6 +55,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
               child: SingleChildScrollView(
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   const EmptyState(
+                    illustration: SproutIllustration(),
                     icon: GrowIcons.seedInput,
                     circleColor: GrowColors.leafCircle,
                     iconColor: GrowColors.greenButton,
@@ -75,11 +76,11 @@ class _AlertsScreenState extends State<AlertsScreen> {
                     CircleAvatar(
                         radius: 28,
                         backgroundColor: GrowColors.avatarGrey,
-                        child: Text(r.type.name[0].toUpperCase(), style: const TextStyle(fontSize: 22, color: GrowColors.textPrimary))),
+                        child: Text(r.type.name[0].toUpperCase(), style: const TextStyle(fontSize: 16.5, color: GrowColors.textPrimary))),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(r.type.label, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+                        Text(r.type.label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                         Text('Affected ${r.affectedArea} acre · Loss ${r.harvestLoss}% · ${SpokenDateParser.format(r.raisedAt)}',
                             style: const TextStyle(color: GrowColors.textSecondary)),
                         if (r.comments.isNotEmpty) Text(r.comments),

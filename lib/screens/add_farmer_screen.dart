@@ -4,7 +4,6 @@ import '../app/app_state.dart';
 import '../forms/form_session.dart';
 import '../theme/grow_colors.dart';
 import '../theme/grow_icons.dart';
-import '../voice/ui/voice_fill_banner.dart';
 import '../widgets/form_fields.dart';
 import '../widgets/grow_widgets.dart';
 
@@ -76,36 +75,35 @@ class _AddFarmerScreenState extends State<AddFarmerScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: GrowColors.divider))),
           child: Row(children: [
-            const Icon(GrowIcons.autoDetect, size: 32, color: GrowColors.primary),
+            const Icon(GrowIcons.autoDetect, size: 25.5, color: GrowColors.primary),
             const SizedBox(width: 14),
             const Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Auto Detect Data', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
-                Text('Offline first', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: GrowColors.primary)),
-                Text('Fetch details from documents', style: TextStyle(fontSize: 14, color: GrowColors.textSecondary)),
+                Text('Auto Detect Data', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
+                Text('Offline first', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: GrowColors.primary)),
+                Text('Fetch details from documents', style: TextStyle(fontSize: 10.5, color: GrowColors.textSecondary)),
               ]),
             ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(color: GrowColors.primary, borderRadius: BorderRadius.circular(20)),
               child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(GrowIcons.sparkle, color: Colors.white, size: 16),
+                Icon(GrowIcons.sparkle, color: Colors.white, size: 13),
                 SizedBox(width: 4),
                 Text('Auto', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
               ]),
             ),
             const SizedBox(width: 12),
-            const Icon(GrowIcons.arrowForward, color: GrowColors.primary, size: 28),
+            const Icon(GrowIcons.arrowForward, color: GrowColors.primary, size: 22.5),
           ]),
         ),
-        const VoiceFillBanner(subtitle: 'Say name, mobile, project… in any order'),
         const SizedBox(height: 24),
         Center(
           child: Container(
-            width: 120,
-            height: 120,
-            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: GrowColors.primary)),
-            child: const Icon(GrowIcons.cameraAdd, size: 44, color: GrowColors.primary),
+            width: 76,
+            height: 76,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFFF4F6F7), border: Border.all(color: GrowColors.primary)),
+            child: const Icon(GrowIcons.cameraAdd, size: 26, color: GrowColors.primary),
           ),
         ),
         const SizedBox(height: 18),
@@ -116,11 +114,7 @@ class _AddFarmerScreenState extends State<AddFarmerScreen> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             SessionField(session: s, spec: schema.field('farmerName')!, compactLabel: 'Farmer Name:'),
             SessionField(session: s, spec: schema.field('farmerCode')!, compactLabel: 'Farmer Code:'),
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              SizedBox(width: 110, child: field('isd')),
-              const SizedBox(width: 8),
-              Expanded(child: field('mobile')),
-            ]),
+            SessionField(session: s, spec: schema.field('mobile')!, isd: schema.field('isd')),
             field('project'),
           ]),
         ),
@@ -141,9 +135,9 @@ class _AddFarmerScreenState extends State<AddFarmerScreen> {
               child: const Padding(
                 padding: EdgeInsets.only(bottom: 16),
                 child: Row(children: [
-                  Icon(GrowIcons.location, color: GrowColors.green, size: 28),
+                  Icon(GrowIcons.location, color: GrowColors.green, size: 22.5),
                   SizedBox(width: 12),
-                  Text('Use Current Location', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
+                  Text('Use Current Location', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500)),
                 ]),
               ),
             ),

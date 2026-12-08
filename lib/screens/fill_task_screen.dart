@@ -38,18 +38,18 @@ class _FillTaskScreenState extends State<FillTaskScreen> {
           borderRadius: BorderRadius.circular(6),
         ),
         child: Row(children: [
-          if (!button) const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Icon(GrowIcons.search, size: 30, color: GrowColors.primary)),
+          if (!button) const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Icon(GrowIcons.search, size: 24, color: GrowColors.primary)),
           Expanded(
             child: Padding(
               padding: EdgeInsets.only(left: button ? 18 : 0),
-              child: Text(hint, style: const TextStyle(fontSize: 18, color: GrowColors.textHint)),
+              child: Text(hint, style: const TextStyle(fontSize: 13.5, color: GrowColors.textHint)),
             ),
           ),
           if (button)
             Container(
               width: 60,
               decoration: const BoxDecoration(color: GrowColors.primary, borderRadius: BorderRadius.horizontal(right: Radius.circular(6))),
-              child: const Icon(GrowIcons.search, color: Colors.white, size: 30),
+              child: const Icon(GrowIcons.search, color: Colors.white, size: 24),
             ),
         ]),
       );
@@ -81,21 +81,22 @@ class _FillTaskScreenState extends State<FillTaskScreen> {
         _searchBox('Search Assets', button: true),
         const SizedBox(height: 22),
         Row(children: [
-          const Expanded(child: Text('Select Assets', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600))),
+          const Expanded(child: Text('Select Assets', style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600))),
           TextButton.icon(
               onPressed: () {},
               icon: const Icon(GrowIcons.filter, color: GrowColors.primary),
-              label: const Text('Filters', style: TextStyle(fontSize: 18, color: GrowColors.primary))),
+              label: const Text('Filters', style: TextStyle(fontSize: 13.5, color: GrowColors.primary))),
         ]),
         const SizedBox(height: 10),
         Row(children: [
-          Expanded(child: Text('${app.taskSelection.length} CAs Selected', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600))),
+          Expanded(child: Text('${app.taskSelection.length} CAs Selected', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600))),
           TextButton(
               onPressed: app.selectAllTaskAssets,
-              child: const Text('Select All', style: TextStyle(fontSize: 18, color: GrowColors.textPrimary, fontWeight: FontWeight.w600))),
+              child: const Text('Select All', style: TextStyle(fontSize: 13.5, color: GrowColors.textPrimary, fontWeight: FontWeight.w600))),
         ]),
         const SizedBox(height: 10),
-        for (final a in app.repo.assets)
+        // Same order as the production list: task-plan project first.
+        for (final a in [...app.repo.assets.where((a) => a.project == 'Gopal Task Demo'), ...app.repo.assets.where((a) => a.project != 'Gopal Task Demo')])
           AssetCard(
             asset: a,
             onTap: () => app.toggleTaskAsset(a.caName),
@@ -113,11 +114,12 @@ class _FillTaskScreenState extends State<FillTaskScreen> {
       Padding(padding: const EdgeInsets.all(16), child: _searchBox('Search plan name')),
       const Padding(
         padding: EdgeInsets.fromLTRB(20, 16, 20, 8),
-        child: Text('Select Task', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w600, color: GrowColors.sectionTitle)),
+        child: Text('Select Task', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: GrowColors.sectionTitle)),
       ),
       Expanded(
         child: tasks.isEmpty
             ? const EmptyState(
+                illustration: NoTaskIllustration(),
                 icon: GrowIcons.noTask, title: 'No Common Task', message: 'No common tasks found that can be bulk filled\nacross the selected assets/plot')
             : ListView(padding: const EdgeInsets.symmetric(horizontal: 16), children: [
                 for (final t in tasks)

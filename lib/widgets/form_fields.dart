@@ -14,7 +14,7 @@ class FieldLabel extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 6),
         child: Text.rich(TextSpan(children: [
-          TextSpan(text: text, style: const TextStyle(fontSize: 14, color: GrowColors.textPrimary)),
+          TextSpan(text: text, style: const TextStyle(fontSize: 11.5, color: GrowColors.textPrimary)),
           if (required) const TextSpan(text: '*', style: TextStyle(color: GrowColors.required)),
         ])),
       );
@@ -24,10 +24,13 @@ class FieldLabel extends StatelessWidget {
 /// voice appear immediately; doubtful values get the orange outline and
 /// the reason underneath so the user can fix them by touch or voice.
 class SessionField extends StatefulWidget {
-  const SessionField({super.key, required this.session, required this.spec, this.compactLabel});
+  const SessionField({super.key, required this.session, required this.spec, this.compactLabel, this.isd});
   final FormSession session;
   final FieldSpec spec;
   final String? compactLabel;
+
+  /// Phone fields: the ISD picker sits inside the same box ("Isd ⌄ | Mobile Number").
+  final FieldSpec? isd;
 
   @override
   State<SessionField> createState() => _SessionFieldState();
@@ -64,18 +67,49 @@ class _SessionFieldState extends State<SessionField> {
     OutlineInputBorder b(Color c, [double w = 1]) =>
         OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: c, width: w));
     return InputDecoration(
-      hintText: widget.spec.hint,
+      hintText: widget.isd != null ? widget.spec.label : widget.spec.hint,
+      prefixIcon: widget.isd == null ? null : _isdPicker(),
       enabledBorder: b(border, doubtful || voice ? 1.6 : 1),
       focusedBorder: b(doubtful ? GrowColors.voiceDoubtful : GrowColors.primary, 1.6),
       suffixIcon: suffix ??
           (doubtful
-              ? const Icon(GrowIcons.doubtful, color: GrowColors.voiceDoubtful, size: 20)
+              ? const Icon(GrowIcons.doubtful, color: GrowColors.voiceDoubtful, size: 16)
               : voice
-                  ? const Icon(GrowIcons.check, color: GrowColors.voiceFilled, size: 20)
+                  ? const Icon(GrowIcons.check, color: GrowColors.voiceFilled, size: 16)
                   : null),
       helperText: doubtful ? (st.note ?? 'Please confirm') : null,
-      helperStyle: const TextStyle(color: GrowColors.voiceDoubtful, fontSize: 12),
+      helperStyle: const TextStyle(color: GrowColors.voiceDoubtful, fontSize: 11),
       helperMaxLines: 2,
+    );
+  }
+
+  Widget _isdPicker() {
+    final spec = widget.isd!;
+    final st = widget.session[spec.key];
+    return InkWell(
+      key: Key('field_${spec.key}'),
+      onTap: () async {
+        final v = await showModalBottomSheet<String>(
+          context: context,
+          builder: (_) => SafeArea(
+            child: ListView(shrinkWrap: true, children: [
+              for (final o in spec.options) ListTile(title: Text(o), onTap: () => Navigator.pop(context, o)),
+            ]),
+          ),
+        );
+        if (v != null) widget.session.setManual(spec.key, v);
+      },
+      child: Container(
+        padding: const EdgeInsets.only(left: 12, right: 8),
+        margin: const EdgeInsets.only(right: 10),
+        decoration: const BoxDecoration(border: Border(right: BorderSide(color: GrowColors.inputBorder))),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Text(st.isEmpty ? 'Isd' : st.value,
+              style: TextStyle(fontSize: 14, color: st.isEmpty ? GrowColors.textHint : GrowColors.textPrimary)),
+          const SizedBox(width: 4),
+          const Icon(GrowIcons.chevronDown, size: 18, color: GrowColors.textPrimary),
+        ]),
+      ),
     );
   }
 
@@ -100,7 +134,7 @@ class _SessionFieldState extends State<SessionField> {
                 child: ListView(shrinkWrap: true, children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
-                    child: Text(f.label, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+                    child: Text(f.label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                   ),
                   for (final o in opts)
                     RadioListTile<String>(
@@ -117,7 +151,7 @@ class _SessionFieldState extends State<SessionField> {
           child: InputDecorator(
             decoration: _decoration(st, suffix: const Icon(GrowIcons.chevronDown, color: GrowColors.textPrimary)),
             isEmpty: st.isEmpty,
-            child: Text(st.isEmpty ? '' : st.value, style: const TextStyle(fontSize: 16, color: GrowColors.textPrimary)),
+            child: Text(st.isEmpty ? '' : st.value, style: const TextStyle(fontSize: 14, color: GrowColors.textPrimary)),
           ),
         );
       case FieldType.date:
@@ -146,7 +180,7 @@ class _SessionFieldState extends State<SessionField> {
               ? TextInputType.number
               : TextInputType.text,
           onChanged: (v) => widget.session.setManual(f.key, v),
-          style: const TextStyle(fontSize: 16),
+          style: const TextStyle(fontSize: 14),
           decoration: _decoration(st),
         );
     }
@@ -194,10 +228,10 @@ class MediaTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(6),
         ),
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Icon(attached ? GrowIcons.check : GrowIcons.camera, color: attached ? GrowColors.voiceFilled : GrowColors.primary, size: 30),
+          Icon(attached ? GrowIcons.check : GrowIcons.camera, color: attached ? GrowColors.voiceFilled : GrowColors.primary, size: 24),
           const SizedBox(height: 10),
           Text(attached ? 'ADDED' : 'TAKE PHOTOS',
-              style: const TextStyle(letterSpacing: 1.6, fontSize: 12, fontWeight: FontWeight.w500, color: GrowColors.textPrimary)),
+              style: const TextStyle(letterSpacing: 1.6, fontSize: 9, fontWeight: FontWeight.w500, color: GrowColors.textPrimary)),
         ]),
       ),
     );
@@ -223,7 +257,7 @@ class _CollapsibleSectionState extends State<CollapsibleSection> {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 22),
             child: Row(children: [
-              Expanded(child: Text(widget.title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600))),
+              Expanded(child: Text(widget.title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600))),
               Icon(_open ? GrowIcons.chevronUp : GrowIcons.chevronDown, color: GrowColors.textSecondary),
             ]),
           ),
@@ -238,6 +272,6 @@ class SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 22, 16, 16),
-        child: Text(text, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
+        child: Text(text, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
       );
 }

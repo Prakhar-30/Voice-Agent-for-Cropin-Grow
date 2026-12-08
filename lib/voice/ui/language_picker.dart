@@ -35,15 +35,15 @@ class _LanguagePickerState extends State<LanguagePicker> {
             child: Row(children: [
               const Expanded(
                 child: Text('Choose your language',
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w500, color: GrowColors.textPrimary)),
+                    style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w500, color: GrowColors.textPrimary)),
               ),
-              IconButton(onPressed: agent.dismissLanguagePicker, icon: const Icon(GrowIcons.close, size: 28, color: GrowColors.textPrimary)),
+              IconButton(onPressed: agent.dismissLanguagePicker, icon: const Icon(GrowIcons.close, size: 22.5, color: GrowColors.textPrimary)),
             ]),
           ),
           const Padding(
             padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
             child: Text('Download a voice pack once, then speak in your language even offline.',
-                style: TextStyle(color: GrowColors.textSecondary, fontSize: 14)),
+                style: TextStyle(color: GrowColors.textSecondary, fontSize: 10.5)),
           ),
           const Divider(height: 1),
           Flexible(
@@ -55,7 +55,7 @@ class _LanguagePickerState extends State<LanguagePicker> {
                     LanguageRegion.bundled => 'INSTALLED',
                     LanguageRegion.indian => 'INDIAN LANGUAGES',
                     LanguageRegion.international => 'INTERNATIONAL',
-                  }, style: const TextStyle(fontSize: 12, letterSpacing: 1, fontWeight: FontWeight.w700, color: GrowColors.sectionTitle)),
+                  }, style: const TextStyle(fontSize: 9, letterSpacing: 1, fontWeight: FontWeight.w700, color: GrowColors.sectionTitle)),
                 ),
                 for (final l in Languages.all.where((x) => x.region == region)) _tile(l, mgr),
               ],
@@ -87,7 +87,7 @@ class _LanguagePickerState extends State<LanguagePicker> {
                       onPressed: () => agent.pickLanguage(sel),
                       child: Text(
                         mgr.isInstalled(sel) ? 'Continue in ${sel.name}' : 'Download ${sel.packSizeMb.toStringAsFixed(0)} MB & continue',
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
                       ),
                     ),
                   ),
@@ -100,7 +100,7 @@ class _LanguagePickerState extends State<LanguagePicker> {
   Widget _tile(LanguageInfo l, LanguagePackManager mgr) {
     final st = mgr.state(l);
     final trailing = switch (st) {
-      PackState.installed => const Icon(GrowIcons.check, color: GrowColors.voiceFilled, size: 20),
+      PackState.installed => const Icon(GrowIcons.check, color: GrowColors.voiceFilled, size: 16),
       PackState.downloading => SizedBox(
           width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, value: mgr.progress(l), color: GrowColors.green)),
       PackState.failed => const Text('Retry', style: TextStyle(color: GrowColors.voiceDoubtful)),
@@ -112,7 +112,7 @@ class _LanguagePickerState extends State<LanguagePicker> {
       value: l.code,
       groupValue: _selected?.code,
       onChanged: (_) => setState(() => _selected = l),
-      title: Text(l.nativeName, style: const TextStyle(fontSize: 17, color: GrowColors.textPrimary)),
+      title: Text(l.nativeName, style: const TextStyle(fontSize: 13, color: GrowColors.textPrimary)),
       subtitle: l.bundled ? null : Text(l.name),
       secondary: trailing,
       controlAffinity: ListTileControlAffinity.leading,

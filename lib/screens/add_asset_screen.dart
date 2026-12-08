@@ -4,7 +4,6 @@ import '../app/app_state.dart';
 import '../forms/form_session.dart';
 import '../theme/grow_colors.dart';
 import '../theme/grow_icons.dart';
-import '../voice/ui/voice_fill_banner.dart';
 import '../widgets/form_fields.dart';
 import '../widgets/grow_widgets.dart';
 
@@ -63,14 +62,13 @@ class _AddAssetScreenState extends State<AddAssetScreen> {
       body: ListenableBuilder(
         listenable: s,
         builder: (context, _) => ListView(padding: const EdgeInsets.only(bottom: 360), children: [
-          const VoiceFillBanner(subtitle: 'Say farmer, area, soil, irrigation…'),
           const SizedBox(height: 18),
           Center(
             child: Container(
-              width: 90,
-              height: 90,
+              width: 76,
+              height: 76,
               decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFFF4F6F7), border: Border.all(color: GrowColors.primary)),
-              child: const Icon(GrowIcons.cameraAdd, size: 36, color: GrowColors.primary),
+              child: const Icon(GrowIcons.cameraAdd, size: 26, color: GrowColors.primary),
             ),
           ),
           const SizedBox(height: 14),
@@ -97,9 +95,9 @@ class _AddAssetScreenState extends State<AddAssetScreen> {
                 child: const Padding(
                   padding: EdgeInsets.only(bottom: 16),
                   child: Row(children: [
-                    Icon(GrowIcons.location, color: GrowColors.green, size: 26),
+                    Icon(GrowIcons.location, color: GrowColors.green, size: 21),
                     SizedBox(width: 12),
-                    Text('Use Current Location', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500)),
+                    Text('Use Current Location', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
                   ]),
                 ),
               ),

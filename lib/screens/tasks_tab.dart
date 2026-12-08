@@ -33,12 +33,12 @@ class _TasksTabState extends State<TasksTab> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
               ),
               onPressed: app.openFillTask,
-              child: const Text('Fill Task', style: TextStyle(fontSize: 18, color: Colors.white)),
+              child: const Text('Fill Task', style: TextStyle(fontSize: 13.5, color: Colors.white)),
             ),
           ),
         ]),
         const SizedBox(height: 14),
-        Text('Tasks (${rows.length})', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
+        Text('Tasks (${rows.length})', style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600)),
         const SizedBox(height: 10),
         for (final r in rows) TaskCard(title: r.task, subtitle: r.asset),
       ]),
@@ -56,11 +56,11 @@ class TaskCard extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(border: Border.all(color: GrowColors.inputBorder), borderRadius: BorderRadius.circular(6)),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Icon(GrowIcons.tasks, size: 40, color: GrowColors.textSecondary),
+          const Icon(GrowIcons.tasks, size: 32, color: GrowColors.textSecondary),
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: GrowColors.textPrimary)),
+              Text(title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: GrowColors.textPrimary)),
               if (subtitle != null) Text(subtitle!, style: const TextStyle(color: GrowColors.textSecondary)),
               const SizedBox(height: 8),
               Row(children: [
@@ -70,7 +70,7 @@ class TaskCard extends StatelessWidget {
                 CircleAvatar(
                     radius: 16,
                     backgroundColor: const Color(0xFFEFEFEF),
-                    child: Icon(GrowIcons.seedInput, size: 18, color: GrowColors.textPrimary.withValues(alpha: 0.8))),
+                    child: Icon(GrowIcons.seedInput, size: 14.5, color: GrowColors.textPrimary.withValues(alpha: 0.8))),
               ]),
             ]),
           ),

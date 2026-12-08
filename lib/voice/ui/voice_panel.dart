@@ -102,7 +102,7 @@ class _PanelState extends State<_Panel> {
         padding: const EdgeInsets.fromLTRB(20, 8, 8, 4),
         child: Row(children: [
           const Expanded(
-            child: Text('Grow Assistant', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w500, color: GrowColors.textPrimary)),
+            child: Text('Grow Assistant', style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w500, color: GrowColors.textPrimary)),
           ),
           InkWell(
             key: const Key('language_chip'),
@@ -113,15 +113,15 @@ class _PanelState extends State<_Panel> {
               decoration: BoxDecoration(border: Border.all(color: GrowColors.primary), borderRadius: BorderRadius.circular(16)),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Text(agent.languages.active.nativeName,
-                    style: const TextStyle(color: GrowColors.primary, fontWeight: FontWeight.w600, fontSize: 13)),
-                const Icon(GrowIcons.chevronDown, size: 18, color: GrowColors.primary),
+                    style: const TextStyle(color: GrowColors.primary, fontWeight: FontWeight.w600, fontSize: 10)),
+                const Icon(GrowIcons.chevronDown, size: 14.5, color: GrowColors.primary),
               ]),
             ),
           ),
           IconButton(
             key: const Key('voice_close'),
             onPressed: agent.close,
-            icon: const Icon(GrowIcons.close, size: 28, color: GrowColors.textPrimary),
+            icon: const Icon(GrowIcons.close, size: 22.5, color: GrowColors.textPrimary),
           ),
         ]),
       );
@@ -145,7 +145,7 @@ class _PanelState extends State<_Panel> {
         child: Text(m.text,
             style: TextStyle(
               color: user ? Colors.white : GrowColors.textPrimary,
-              fontSize: 15,
+              fontSize: 11.5,
               height: 1.35,
               fontStyle: live ? FontStyle.italic : FontStyle.normal,
             )),
@@ -168,7 +168,7 @@ class _PanelState extends State<_Panel> {
                 backgroundColor: GrowColors.avatarGrey,
                 child: Text('${i + 1}', style: const TextStyle(color: GrowColors.textPrimary, fontWeight: FontWeight.w600)),
               ),
-              title: Text(agent.choices[i].label, style: const TextStyle(color: GrowColors.textPrimary, fontSize: 16)),
+              title: Text(agent.choices[i].label, style: const TextStyle(color: GrowColors.textPrimary, fontSize: 12)),
               subtitle: agent.choices[i].subtitle.isEmpty ? null : Text(agent.choices[i].subtitle),
               onTap: () => agent.handle('${i + 1}', 1),
             ),
@@ -187,7 +187,7 @@ class _PanelState extends State<_Panel> {
             final s = agent.suggestions[i];
             final insertOnly = s.endsWith('…');
             return ActionChip(
-              label: Text(s, style: const TextStyle(color: GrowColors.primary, fontSize: 13)),
+              label: Text(s, style: const TextStyle(color: GrowColors.primary, fontSize: 10)),
               backgroundColor: Colors.white,
               side: const BorderSide(color: GrowColors.primary),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
@@ -248,7 +248,7 @@ class _PanelState extends State<_Panel> {
           IconButton(
             key: const Key('voice_keyboard'),
             onPressed: agent.toggleKeyboard,
-            icon: Icon(agent.showKeyboard ? GrowIcons.mic : GrowIcons.keyboard, color: GrowColors.primary, size: 28),
+            icon: Icon(agent.showKeyboard ? GrowIcons.mic : GrowIcons.keyboard, color: GrowColors.primary, size: 22.5),
           ),
           SizedBox(
             width: 100,
@@ -283,7 +283,7 @@ class _PanelState extends State<_Panel> {
                                         ? GrowIcons.micActive
                                         : GrowIcons.mic,
                                 color: Colors.white,
-                                size: 32),
+                                size: 25.5),
                       ),
                     ),
                   ),
@@ -293,10 +293,10 @@ class _PanelState extends State<_Panel> {
           ),
           IconButton(
             onPressed: () => agent.handle('help', 1),
-            icon: const Icon(Icons.help_outline, color: GrowColors.primary, size: 28),
+            icon: const Icon(Icons.help_outline, color: GrowColors.primary, size: 22.5),
           ),
         ]),
-        Text(status, style: const TextStyle(color: GrowColors.textSecondary, fontSize: 13)),
+        Text(status, style: const TextStyle(color: GrowColors.textSecondary, fontSize: 10)),
       ]),
     );
   }

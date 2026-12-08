@@ -5,7 +5,6 @@ import '../data/models.dart';
 import '../forms/form_session.dart';
 import '../theme/grow_colors.dart';
 import '../theme/grow_icons.dart';
-import '../voice/ui/voice_fill_banner.dart';
 import '../widgets/form_fields.dart';
 import '../widgets/grow_widgets.dart';
 import 'select_alert_type_screen.dart';
@@ -57,7 +56,7 @@ class _RaiseAlertScreenState extends State<RaiseAlertScreen> {
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
         color: const Color(0xFFE9ECEF),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: GrowColors.sectionTitle, letterSpacing: 0.4)),
+          Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: GrowColors.sectionTitle, letterSpacing: 0.4)),
           const SizedBox(height: 8),
           Text(value, style: const TextStyle(color: GrowColors.textPrimary)),
         ]),
@@ -72,7 +71,6 @@ class _RaiseAlertScreenState extends State<RaiseAlertScreen> {
       body: ListenableBuilder(
         listenable: s,
         builder: (context, _) => ListView(padding: const EdgeInsets.only(bottom: 360), children: [
-          const VoiceFillBanner(subtitle: 'Say affected area, loss %, comments'),
           Padding(
             padding: const EdgeInsets.fromLTRB(22, 14, 22, 0),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -86,7 +84,7 @@ class _RaiseAlertScreenState extends State<RaiseAlertScreen> {
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         const Text('Alert Type', style: TextStyle(color: GrowColors.sectionTitle)),
                         const SizedBox(height: 4),
-                        Text(widget.type.label, style: const TextStyle(fontSize: 18, color: GrowColors.sectionTitle)),
+                        Text(widget.type.label, style: const TextStyle(fontSize: 13.5, color: GrowColors.sectionTitle)),
                       ]),
                     ),
                     const Icon(GrowIcons.chevronRight, color: GrowColors.textSecondary),
@@ -100,15 +98,15 @@ class _RaiseAlertScreenState extends State<RaiseAlertScreen> {
               Row(children: [
                 Checkbox(value: _impacted, onChanged: (v) => setState(() => _impacted = v ?? false)),
                 const SizedBox(width: 8),
-                const Text('IMPACTED AREA', style: TextStyle(fontSize: 17, color: GrowColors.sectionTitle, fontWeight: FontWeight.w500)),
+                const Text('IMPACTED AREA', style: TextStyle(fontSize: 13, color: GrowColors.sectionTitle, fontWeight: FontWeight.w500)),
               ]),
               const SizedBox(height: 6),
-              const Text('Additional Information', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
+              const Text('Additional Information', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
               const SizedBox(height: 18),
               SessionField(session: s, spec: s.schema.field('affectedArea')!),
               SessionField(session: s, spec: s.schema.field('harvestLoss')!),
               const SizedBox(height: 10),
-              const Text('Additional Attribute', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
+              const Text('Additional Attribute', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
               const SizedBox(height: 24),
               SessionField(session: s, spec: s.schema.field('comments')!),
               const FieldLabel('Take Photos', required: true),

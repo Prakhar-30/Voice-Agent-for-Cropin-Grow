@@ -40,15 +40,15 @@ class _AssetDetailsScreenState extends State<AssetDetailsScreen> {
   Widget _action(IconData icon, String label, {bool edit = false, VoidCallback? onTap}) => InkWell(
         onTap: onTap ?? () => _app.toast(label),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 38, color: GrowColors.primary),
-          const SizedBox(height: 4),
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, color: GrowColors.textPrimary)),
+          Icon(icon, size: 25, color: GrowColors.primary),
+          const SizedBox(height: 3),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: GrowColors.textPrimary)),
           if (edit) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
               decoration: BoxDecoration(color: GrowColors.primary, borderRadius: BorderRadius.circular(16)),
-              child: const Text('Edit', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w500)),
+              child: const Text('Edit', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w500)),
             ),
           ],
         ]),
@@ -57,9 +57,9 @@ class _AssetDetailsScreenState extends State<AssetDetailsScreen> {
   Widget _info(String label, String value) => Padding(
         padding: const EdgeInsets.only(bottom: 18),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: const TextStyle(color: GrowColors.textSecondary, fontSize: 15)),
+          Text(label, style: const TextStyle(color: GrowColors.textSecondary, fontSize: 11.5)),
           const SizedBox(height: 2),
-          Text(value, style: const TextStyle(color: GrowColors.textPrimary, fontSize: 17)),
+          Text(value, style: const TextStyle(color: GrowColors.textPrimary, fontSize: 13)),
         ]),
       );
 
@@ -67,9 +67,9 @@ class _AssetDetailsScreenState extends State<AssetDetailsScreen> {
         child: InkWell(
           onTap: onTap,
           child: Column(children: [
-            Icon(icon, size: 36, color: GrowColors.primary),
+            Icon(icon, size: 29, color: GrowColors.primary),
             const SizedBox(height: 6),
-            Text(label, style: const TextStyle(fontSize: 15, color: GrowColors.textPrimary)),
+            Text(label, style: const TextStyle(fontSize: 11.5, color: GrowColors.textPrimary)),
           ]),
         ),
       );
@@ -100,11 +100,11 @@ class _AssetDetailsScreenState extends State<AssetDetailsScreen> {
       appBar: GrowAppBar(
         title: a.caName,
         subtitle: a.name,
-        actions: [IconButton(onPressed: () {}, icon: const Icon(GrowIcons.phone, size: 30))],
+        actions: [IconButton(onPressed: () {}, icon: const Icon(GrowIcons.phone, size: 24))],
       ),
       body: ListView(padding: const EdgeInsets.only(bottom: 360), children: [
         SizedBox(
-          height: 250,
+          height: 178,
           child: PageView(
             controller: _page,
             onPageChanged: (i) => setState(() => _pageIndex = i),
@@ -113,8 +113,8 @@ class _AssetDetailsScreenState extends State<AssetDetailsScreen> {
                 GridView.count(
                   crossAxisCount: 4,
                   physics: const NeverScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(4, 20, 4, 0),
-                  childAspectRatio: 0.84,
+                  padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
+                  childAspectRatio: 1.22,
                   children: p,
                 ),
             ],
@@ -139,15 +139,15 @@ class _AssetDetailsScreenState extends State<AssetDetailsScreen> {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
             child: Row(children: [
-              const Icon(GrowIcons.sowing, color: GrowColors.accentOrange, size: 32),
+              const Icon(GrowIcons.sowing, color: GrowColors.accentOrange, size: 25.5),
               const SizedBox(width: 14),
               Expanded(
                 child: Text(a.sowingDate == null ? 'Enter Date Of Sowing' : 'Sown on ${SpokenDateParser.format(a.sowingDate!)}',
-                    style: const TextStyle(color: GrowColors.accentOrange, fontSize: 18, fontWeight: FontWeight.w500)),
+                    style: const TextStyle(color: GrowColors.accentOrange, fontSize: 13.5, fontWeight: FontWeight.w500)),
               ),
               if (a.sowingDate == null)
                 const Flexible(
-                    child: Text('Takes Less Than 1 Minutes', textAlign: TextAlign.end, style: TextStyle(color: GrowColors.textSecondary, fontSize: 13))),
+                    child: Text('Takes Less Than 1 Minutes', textAlign: TextAlign.end, style: TextStyle(color: GrowColors.textSecondary, fontSize: 10))),
             ]),
           ),
         ),
@@ -156,9 +156,9 @@ class _AssetDetailsScreenState extends State<AssetDetailsScreen> {
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const Row(children: [
-              Expanded(child: Text('Farm Intelligence & Advisory', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600))),
-              Text('(6)', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
-              Icon(GrowIcons.chevronUp, size: 30),
+              Expanded(child: Text('Farm Intelligence & Advisory', style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600))),
+              Text('(6)', style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600)),
+              Icon(GrowIcons.chevronUp, size: 24),
             ]),
             const SizedBox(height: 16),
             IntelligenceSection(future: _intel),
@@ -167,7 +167,7 @@ class _AssetDetailsScreenState extends State<AssetDetailsScreen> {
         const SizedBox(height: 20),
         const Padding(
           padding: EdgeInsets.fromLTRB(16, 16, 16, 20),
-          child: Text('PRIMARY INFORMATION', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: GrowColors.sectionTitle)),
+          child: Text('PRIMARY INFORMATION', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: GrowColors.sectionTitle)),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -195,12 +195,12 @@ class _AssetDetailsScreenState extends State<AssetDetailsScreen> {
         const Divider(),
         const Padding(
           padding: EdgeInsets.symmetric(vertical: 14),
-          child: Center(child: Text('View More', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w500))),
+          child: Center(child: Text('View More', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500))),
         ),
         const SectionGap(height: 6),
         const Padding(
           padding: EdgeInsets.fromLTRB(16, 20, 16, 16),
-          child: Text('Tasks', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
+          child: Text('Tasks', style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600)),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -211,12 +211,12 @@ class _AssetDetailsScreenState extends State<AssetDetailsScreen> {
         ),
         const Padding(
           padding: EdgeInsets.symmetric(vertical: 14),
-          child: Center(child: Text('View all tasks', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w500))),
+          child: Center(child: Text('View all tasks', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500))),
         ),
         const SectionGap(height: 6),
         const Padding(
           padding: EdgeInsets.fromLTRB(16, 20, 16, 16),
-          child: Text('HISTORY', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: GrowColors.sectionTitle)),
+          child: Text('HISTORY', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: GrowColors.sectionTitle)),
         ),
         Row(children: [
           _history(GrowIcons.alertHistory, 'Alerts', () => _app.openAlerts(a)),
@@ -227,9 +227,9 @@ class _AssetDetailsScreenState extends State<AssetDetailsScreen> {
         const SizedBox(height: 16),
         const SectionGap(height: 6),
         ListTile(
-          leading: const Icon(GrowIcons.closeAsset, size: 36, color: GrowColors.textSecondary),
-          title: const Text('Close Asset', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
-          trailing: const Icon(GrowIcons.chevronRight, size: 30),
+          leading: const Icon(GrowIcons.closeAsset, size: 29, color: GrowColors.textSecondary),
+          title: const Text('Close Asset', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500)),
+          trailing: const Icon(GrowIcons.chevronRight, size: 24),
           onTap: () {},
         ),
       ]),

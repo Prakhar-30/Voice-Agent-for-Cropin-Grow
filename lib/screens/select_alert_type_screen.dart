@@ -37,7 +37,7 @@ class _SelectAlertTypeScreenState extends State<SelectAlertTypeScreen> {
       appBar: const GrowAppBar(title: 'Select alert type'),
       body: ListView(padding: const EdgeInsets.only(bottom: 360), children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: TextField(
             onChanged: (v) => setState(() => _q = v),
             decoration: const InputDecoration(
@@ -54,21 +54,21 @@ class _SelectAlertTypeScreenState extends State<SelectAlertTypeScreen> {
             key: Key('alert_type_${t.name}'),
             onTap: () => _app.openRaiseAlert(widget.asset, t, replace: true),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               child: Row(children: [
                 CircleAvatar(
-                    radius: 40,
+                    radius: 31,
                     backgroundColor: GrowColors.avatarGrey,
-                    child: Text(t.name[0].toUpperCase(), style: const TextStyle(fontSize: 30, color: GrowColors.sectionTitle))),
-                const SizedBox(width: 24),
+                    child: Text(t.name[0].toUpperCase(), style: const TextStyle(fontSize: 20, color: GrowColors.sectionTitle))),
+                const SizedBox(width: 18),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(t.name, style: const TextStyle(fontSize: 20, color: GrowColors.sectionTitle, fontWeight: FontWeight.w500)),
-                    const SizedBox(height: 8),
-                    Text(t.category, style: const TextStyle(fontSize: 17, color: GrowColors.sectionTitle)),
+                    Text(t.name, style: const TextStyle(fontSize: 13.5, color: GrowColors.sectionTitle, fontWeight: FontWeight.w500)),
+                    const SizedBox(height: 6),
+                    Text(t.category, style: const TextStyle(fontSize: 12, color: GrowColors.sectionTitle)),
                   ]),
                 ),
-                const Icon(GrowIcons.info, color: GrowColors.greenInfo, size: 34),
+                const Icon(GrowIcons.info, color: GrowColors.greenInfo, size: 22),
               ]),
             ),
           ),

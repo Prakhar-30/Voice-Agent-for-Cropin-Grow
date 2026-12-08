@@ -18,18 +18,18 @@ class WeatherCard extends StatelessWidget {
     final d = data.observedAt;
     final temp = data.temperatureC.toStringAsFixed(1).replaceAll('.', ',');
     return Container(
-      height: 150,
+      height: 108,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: GrowColors.primary, width: 1.5),
         gradient: const LinearGradient(colors: [GrowColors.weatherStart, GrowColors.weatherEnd]),
       ),
       child: Stack(children: [
-        const Positioned(left: 20, top: 30, child: Icon(GrowIcons.cloud, size: 80, color: Color(0xFF7FB3F0))),
+        const Positioned(left: 16, top: 12, child: Icon(GrowIcons.cloud, size: 58, color: Color(0xFF7FB3F0))),
         Positioned(
           left: 20,
           bottom: 8,
-          child: Text(data.condition, style: const TextStyle(color: Colors.white, fontSize: 15)),
+          child: Text(data.condition, style: const TextStyle(color: Colors.white, fontSize: 11.5)),
         ),
         Positioned(
           right: 14,
@@ -37,15 +37,15 @@ class WeatherCard extends StatelessWidget {
           left: 120,
           child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text.rich(TextSpan(children: [
-              TextSpan(text: temp, style: const TextStyle(fontSize: 38, fontWeight: FontWeight.w700, color: GrowColors.textPrimary)),
-              const TextSpan(text: '°C', style: TextStyle(fontSize: 14, color: GrowColors.textPrimary)),
+              TextSpan(text: temp, style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w700, color: GrowColors.textPrimary)),
+              const TextSpan(text: '°C', style: TextStyle(fontSize: 10.5, color: GrowColors.textPrimary)),
             ])),
             Text(data.locationLabel, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: GrowColors.textPrimary)),
+                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: GrowColors.textPrimary)),
             Text('${d.hour > 12 ? d.hour - 12 : d.hour} ${d.hour >= 12 ? 'pm' : 'am'} | ${days[d.weekday - 1]}, ${d.day}${th(d.day)} ${months[d.month - 1]}',
-                style: const TextStyle(fontSize: 12, color: GrowColors.textPrimary)),
+                style: const TextStyle(fontSize: 9, color: GrowColors.textPrimary)),
             const SizedBox(height: 6),
-            const Text('View Details', style: TextStyle(color: GrowColors.weatherLink, fontSize: 15)),
+            const Text('View Details', style: TextStyle(color: GrowColors.weatherLink, fontSize: 11.5)),
           ]),
         ),
       ]),
@@ -72,7 +72,7 @@ class IntelCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         margin: const EdgeInsets.only(top: 12),
-        height: 110,
+        height: 106,
         decoration: BoxDecoration(
           border: Border.all(color: tint.withValues(alpha: 0.6), width: 1.5),
           borderRadius: BorderRadius.circular(10),
@@ -83,17 +83,17 @@ class IntelCard extends StatelessWidget {
             width: 92,
             color: tint,
             child: Center(
-              child: CircleAvatar(radius: 30, backgroundColor: iconBg, child: Icon(icon, color: Colors.white, size: 30)),
+              child: CircleAvatar(radius: 30, backgroundColor: iconBg, child: Icon(icon, color: Colors.white, size: 24)),
             ),
           ),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14),
               child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: GrowColors.sectionTitle)),
+                Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: GrowColors.sectionTitle)),
                 const SizedBox(height: 8),
                 Text(value, maxLines: 2, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 15, color: GrowColors.textPrimary)),
+                    style: const TextStyle(fontSize: 11.5, color: GrowColors.textPrimary)),
               ]),
             ),
           ),

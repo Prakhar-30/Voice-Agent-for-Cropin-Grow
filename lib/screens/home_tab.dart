@@ -25,9 +25,9 @@ class HomeTab extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 14),
               decoration: BoxDecoration(border: Border.all(color: GrowColors.inputBorder), borderRadius: BorderRadius.circular(6)),
               child: Column(children: [
-                Icon(icon, color: GrowColors.primary, size: 28),
+                Icon(icon, color: GrowColors.primary, size: 22.5),
                 const SizedBox(height: 6),
-                Text('$n', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: GrowColors.textPrimary)),
+                Text('$n', style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700, color: GrowColors.textPrimary)),
                 Text(label, style: const TextStyle(color: GrowColors.textSecondary)),
               ]),
             ),
@@ -48,7 +48,7 @@ class HomeTab extends StatelessWidget {
         const SizedBox(height: 22),
         Row(children: [
           const Expanded(
-            child: Text('Farm Intelligence & Advisory', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: GrowColors.textPrimary)),
+            child: Text('Farm Intelligence & Advisory', style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600, color: GrowColors.textPrimary)),
           ),
           Text('(${asset.caName})', style: const TextStyle(color: GrowColors.textSecondary)),
         ]),

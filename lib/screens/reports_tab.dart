@@ -31,7 +31,7 @@ class ReportsTab extends StatelessWidget {
                       border: Border(bottom: BorderSide(color: app.reportsTab == i ? GrowColors.green : Colors.transparent, width: 3)),
                     ),
                     child: Text(_tabs[i],
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: app.reportsTab == i ? GrowColors.green : GrowColors.primary)),
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: app.reportsTab == i ? GrowColors.green : GrowColors.primary)),
                   ),
                 ),
               ),
@@ -68,7 +68,7 @@ class _Bulletins extends StatelessWidget {
                 child: const Padding(padding: EdgeInsets.only(right: 8), child: Icon(GrowIcons.back, color: GrowColors.primary))),
           Expanded(
             child:
-                Text(folder?.name ?? 'Regional Bulletins', style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w600, color: GrowColors.sectionTitle)),
+                Text(folder?.name ?? 'Regional Bulletins', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: GrowColors.sectionTitle)),
           ),
         ]),
       ),
@@ -82,10 +82,10 @@ class _Bulletins extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
           child: Row(children: [
-            Icon(e.isFolder ? GrowIcons.folder : GrowIcons.file, size: 34, color: const Color(0xFF6B7378)),
+            Icon(e.isFolder ? GrowIcons.folder : GrowIcons.file, size: 27, color: const Color(0xFF6B7378)),
             const SizedBox(width: 22),
-            Expanded(child: Text(e.name, style: const TextStyle(fontSize: 18, color: GrowColors.textPrimary))),
-            if (e.isFolder) const Icon(GrowIcons.chevronRight, color: GrowColors.primary, size: 30),
+            Expanded(child: Text(e.name, style: const TextStyle(fontSize: 14.5, color: GrowColors.textPrimary))),
+            if (e.isFolder) const Icon(GrowIcons.chevronRight, color: GrowColors.primary, size: 24),
           ]),
         ),
       );
