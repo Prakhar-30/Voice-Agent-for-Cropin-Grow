@@ -490,6 +490,58 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('Hindi recogniser: English words in Hindi script, names romanised', (tester) async {
+    await boot(tester);
+    await say(tester, 'किसान जोड़ो');
+    await say(tester, 'haan');
+    await agent.close();
+    await tester.pumpAndSettle();
+    app.popToShell();
+    await tester.pumpAndSettle();
+    await say(tester, 'ऐड फार्मर ऐड करना है');
+    expect(find.byType(AddFarmerScreen), findsOneWidget);
+    final s = app.activeForm!;
+    var r = await say(tester, 'फार्मर नेम इज़ गोपाल कुमार हिज़ मोबाइल नंबर इज़ 6306 711 604 उसकी एज 40 ईयर्स है');
+    expect(s.value('farmerName'), 'Gopal Kumar', reason: r.speech);
+    expect(s.value('mobile'), '6306711604');
+    expect(s.value('dob'), '01/01/1986');
+    r = await say(tester, 'प्रोजेक्ट गोपाल फार्म ब्रोकली');
+    expect(s.value('project'), 'Gopal Farm Broccoli', reason: r.speech);
+    await finish(tester);
+  });
+
+  testWidgets('recogniser refuses many restarts while held: keeps listening until let go', (tester) async {
+    await boot(tester);
+    final engine = ManualSpeechEngine();
+    agent = VoiceAgent(
+      app: app,
+      engine: engine,
+      speaker: speaker,
+      languages: LanguagePackManager(downloader: FileDownloader()),
+      clock: () => DateTime(2026, 12, 8, 14, 10),
+    );
+    await tester.pumpWidget(CropinGrowApp(app: app, agent: agent));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('voice_bubble')));
+    await tester.pumpAndSettle();
+    final hold = await tester.startGesture(tester.getCenter(find.byKey(const Key('voice_mic'))));
+    await tester.pump(const Duration(milliseconds: 50));
+    engine.emitFinal('add farmer farmer name is Gopal Kumar his mobile number is 6306');
+    for (var i = 0; i < 30; i++) {
+      engine.emitStopped('error_language_unavailable', permanent: true);
+      await tester.pump(const Duration(milliseconds: 1100));
+    }
+    expect(agent.phase, AgentPhase.listening, reason: 'still held');
+    engine.emitFinal('711604');
+    await tester.pump(const Duration(milliseconds: 300));
+    await hold.up();
+    await tester.pump(const Duration(milliseconds: 1300));
+    await tester.pumpAndSettle();
+    expect(app.activeForm!.value('mobile'), '6306711604');
+    expect(app.activeForm!.value('farmerName'), 'Gopal Kumar');
+    await finish(tester);
+  });
+
   testWidgets('Hinglish works without downloading the Hindi pack', (tester) async {
     await boot(tester);
     var r = await say(tester, 'assets page kholo aur begur plot 4 search karo');

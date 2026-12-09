@@ -94,7 +94,8 @@ class ManualSpeechEngine implements SpeechEngine {
   void emitPartial(String t) => _ctrl.add(PartialResult(t));
   void emitFinal(String t, [double c = 0.9]) => _ctrl.add(FinalResult(t, c));
   void emitLevel(double l) => _ctrl.add(SoundLevel(l));
-  void emitStopped(String reason) => _ctrl.add(EngineStopped(reason));
+  void emitStopped(String reason, {bool permanent = false}) =>
+      _ctrl.add(EngineStopped(reason, isError: permanent, permanent: permanent));
 }
 
 class SilentSpeaker implements Speaker {

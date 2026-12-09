@@ -263,13 +263,16 @@ class VoiceAgent extends ChangeNotifier {
       }
       // Only letting go of the mic ends the turn. Anything else that stops
       // the recogniser while the finger is down just restarts it.
-      if (!_holding || listener.lastEndReason == 'cancelled' || interruptions >= 20) break;
-      interruptions++;
+      // Some recognisers (Hindi especially) refuse a few restarts in a row:
+      // back off a little and keep trying for as long as the mic is held.
+      if (!_holding || listener.lastEndReason == 'cancelled') break;
+      interruptions = u == null ? interruptions + 1 : 0;
       debugPrint('Mic stopped while held (${listener.lastEndReason}); restarting');
-      if (interruptions == 1 && listener.lastEndReason.startsWith('engine')) {
+      if (interruptions == 3 && listener.lastEndReason.startsWith('engine')) {
         micNote = 'The phone\'s recogniser stopped (${listener.lastEndReason.substring(8)}). Still listening, keep holding.';
+        notifyListeners();
       }
-      await Future<void>.delayed(const Duration(milliseconds: 120));
+      await Future<void>.delayed(Duration(milliseconds: (120 * interruptions).clamp(120, 1000)));
       if (!_holding || !panelOpen) break;
     }
     final text = _heldText;

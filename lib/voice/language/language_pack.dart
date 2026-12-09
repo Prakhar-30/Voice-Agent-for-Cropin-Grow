@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'devanagari.dart';
 import 'hinglish.dart';
 import 'languages.dart';
 
@@ -67,6 +68,7 @@ class LanguagePack {
         // table comes along, with the pack's own entries taking priority.
         lexicon: {
           if (j['code'] == 'hi') ...Hinglish.lexicon,
+          if (j['code'] == 'hi') ...Devanagari.lexicon,
           ...Map<String, String>.from(j['lexicon'] as Map? ?? {}),
         },
         prompts: Map<String, String>.from(j['prompts'] as Map? ?? {}),
@@ -94,6 +96,9 @@ class LanguagePack {
     // Digits written in Indic scripts -> ASCII digits.
     t = t.replaceAllMapped(RegExp(r'[०-९০-৯੦-੯૦-૯௦-௯౦-౯೦-೯൦-൯]'),
         (m) => ((m.group(0)!.codeUnitAt(0) & 0xF) - 6).toString());
+    // Names and places the recogniser wrote in Hindi script -> Latin, so
+    // they match the app's records and fill forms as "Gopal Kumar".
+    if (info.code == 'hi') t = Devanagari.romanise(t);
     t = t.replaceAll(RegExp(r'\s+'), ' ').replaceAll(RegExp(r' (?=[,.?!])'), '').trim();
     return verbFinal ? reorderVerbs(t) : t;
   }
